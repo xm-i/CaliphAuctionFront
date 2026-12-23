@@ -50,7 +50,8 @@ function goCharge() {
           >
         </div>
         <h1 class="text-3xl md:text-5xl font-bold leading-tight tracking-tight">
-          「あと1秒」が永遠に感じる
+          <span class="inline-block">「あと1秒」が</span
+          ><span class="inline-block">永遠に感じる</span>
         </h1>
         <p class="text-lg text-muted-foreground max-w-prose">
           伸び続けるカウントダウンと読み合い。ライブ感のあるペニーオークションで、欲しかった商品を低価格で手に入れるチャンス。<br

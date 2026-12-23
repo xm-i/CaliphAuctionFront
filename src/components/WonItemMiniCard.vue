@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { SearchItemDto } from "@/api/auction";
 import { computed, ref } from "vue";
+import { toCdnUrl } from "@/lib/cdn";
 
 const props = defineProps<{ item: SearchItemDto }>();
 const imgLoaded = ref(false);
@@ -14,7 +15,7 @@ const price = computed(() => props.item.currentPrice.toLocaleString());
   >
     <router-link :to="`/auction/${item.id}`" class="block overflow-hidden">
       <img
-        :src="item.thumbnailImageUrl"
+        :src="toCdnUrl(item.thumbnailImageUrl)"
         :alt="item.name"
         class="w-full aspect-[4/3] object-cover group-hover:scale-[1.03] transition-transform duration-500"
         loading="lazy"
@@ -23,7 +24,7 @@ const price = computed(() => props.item.currentPrice.toLocaleString());
     </router-link>
     <div class="p-2 flex flex-col gap-1 flex-1">
       <h3
-        class="text-[12px] font-medium leading-tight line-clamp-2 min-h-[2.0rem]"
+        class="text-[12px] font-medium leading-tight line-clamp-2 min-h-[2.5em]"
       >
         <router-link :to="`/auction/${item.id}`" class="hover:underline">{{
           item.name
