@@ -28,8 +28,8 @@ Vue 3 + TypeScript + Vite で構築されたシングルページアプリケー
 
 | 環境     | 要件                                              |
 | -------- | ------------------------------------------------- |
-| Node.js  | 18+                                               |
-| npm      | 9+                                                |
+| Node.js  | 22.12+ (CI とデプロイは 24)                       |
+| npm      | Node.js に同梱のもの                              |
 | ブラウザ | WebSocket 対応 (Chrome / Firefox / Safari / Edge) |
 
 ## 主要技術スタック
@@ -38,14 +38,15 @@ Vue 3 + TypeScript + Vite で構築されたシングルページアプリケー
 | ----------------- | ------------------------ |
 | フレームワーク    | Vue 3 (Composition API)  |
 | 言語              | TypeScript 5+            |
-| ビルドツール      | Vite 5+                  |
+| ビルドツール      | Vite 8                   |
 | 状態管理          | Pinia                    |
 | リアルタイム通信  | SignalR/WebSocket        |
 | HTTP クライアント | Axios                    |
-| スタイリング      | Tailwind CSS 4+          |
+| スタイリング      | Tailwind CSS 3           |
 | UI コンポーネント | shadcn/vue               |
-| フォーム検証      | Zod + vee-validate       |
-| ルーティング      | Vue Router 4+            |
+| フォーム検証      | Zod 3 + vee-validate     |
+| テスト            | Vitest                   |
+| ルーティング      | Vue Router 4             |
 | CDN管理           | 独自 `toCdnUrl()` ラッパ |
 
 ## 核心機能
@@ -56,15 +57,15 @@ SignalR WebSocket クライアント (`src/realtime/auctionHub.ts`) が、サー
 
 ### サーバ時刻同期
 
-REST レスポンスヘッダの `serverTimeUtc` とネットワーク RTT/2 補正値を用いて、クライアント側でサーバ時刻の推定オフセットを計算します。`src/stores/timeSync.ts` の Pinia ストアが指数移動平均 (α=0.2) により平滑化し、`approxNow()` メソッドで疑似サーバ時刻を提供します。これにより、分散クライアント間での時刻判定誤差を最小化します。
+REST レスポンス本文の `serverTimeUtc` とネットワーク RTT/2 補正値を用いて、クライアント側でサーバ時刻の推定オフセットを計算します。`src/stores/timeSync.ts` の Pinia ストアが指数移動平均 (α=0.2) により平滑化し、`approxNow()` メソッドで疑似サーバ時刻を提供します。これにより、分散クライアント間での時刻判定誤差を最小化します。
 
 ### 自動再接続と状態復元
 
-WebSocket 接続喪失時、自動再接続メカニズムが起動します。再接続後、前回表示していたアイテム ID 群を改めて `SetVisibleItems` で送信し、サーバ側からの更新配信を再開します。一時的なネットワーク断裂による表示遅延を抑制します。
+WebSocket 接続を失うと、0 → 2 → 5 → 10 秒の間隔 (以降は 10 秒ごと) で、つながるまで再接続を試みます。初回の接続に失敗した場合も同様です。再接続後は、表示中のアイテム ID 群を `SetVisibleItems` で送り直して更新配信を再開し、途切れていた間の更新を反映するため表示中のデータを取り直します (`onResync`)。
 
 ### JWT トークン管理
 
-ローカルストレージに保持される JWT をすべての HTTP リクエストに自動注入 (Axios interceptor)。401 レスポンス時の自動更新リトライ、トークン失効時のログアウト処理を実装しています。
+ローカルストレージに保持される JWT をすべての HTTP リクエストに自動注入 (Axios interceptor)。401 レスポンスを受けるとトークンを破棄し、`/signin?redirect=元URL` へ移動します。トークンの自動更新はありません。
 
 ### 画像 CDN 統一
 
@@ -89,7 +90,7 @@ Vue Router (src/router/index.ts)
     ↓
 API レイヤー (src/api/)
     ├─ Axios インスタンス (jwt, 401 ハンドリング)
-    └─ サーバレスポンス (JSON + serverTimeUtc ヘッダ)
+    └─ サーバレスポンス (JSON、本文に serverTimeUtc を含む)
     ↓
 Pinia ストア (src/stores/)
     ├─ auth.ts           (認証状態、ユーザ情報)
@@ -107,18 +108,18 @@ UI コンポーネント (src/components/)
 
 - **接続管理**: `src/realtime/auctionHub.ts` は HubConnection のシングルトン化により、アプリケーション全体で単一の SignalR 接続を保持
 - **メッセージング**
-  - Outbound: `SetVisibleItems(itemIds: number[])`, `SubscribeItem(itemId: number)`
+  - Outbound: `SetVisibleItems(itemIds: number[])`, `SubscribeItem(itemId: number)`, `UnsubscribeItem(itemId: number)`
   - Inbound: `ReceiveBidUpdate(auction)`, `ReceiveAuctionClosed(auction)`
-- **再接続ロジック**: 接続喪失後 3 秒以内に自動再接続試行、成功時に前回の可視アイテム ID を再送
-- **動的購読**: 詳細ページ遷移時は該当アイテムのみ購読、一覧表示時は viewport 内アイテムを動的管理
+- **再接続ロジック**: つながるまで再接続を試み、成功時に表示中のアイテム ID を再送してデータを取り直す
+- **動的購読**: 詳細ページ遷移時は該当アイテムのみ購読、一覧表示時は一覧に載っているアイテムをまとめて購読
 
 ### HTTP API インターセプタ
 
 `src/api/client.ts` で設定される Axios インターセプタは以下を実装:
 
 - リクエスト: ローカルストレージの JWT を `Authorization: Bearer <token>` に注入
-- レスポンス: すべてのレスポンスから `serverTimeUtc` を抽出、`timeSync` ストアへ送信
-- エラーハンドリ: 401 は自動更新リトライ、403/5xx は `GlobalErrorToasts` コンポーネントへディスパッチ
+- レスポンス: ISO 8601 形式の文字列を `Date` に変換。本文に `serverTimeUtc` があれば `timeSync` ストアへ反映
+- エラーハンドリ: 401 はトークンを破棄してサインイン画面へ移動。4xx/5xx のメッセージは `notifications` ストア経由で `GlobalErrorToasts` に表示 (`suppressGlobalError` で抑制可能)
 
 ### ファイル構成
 
@@ -136,7 +137,7 @@ src/
     auctionHub.ts      # HubConnection シングルトン管理
 
   stores/              # Pinia ストア
-    auth.ts            # 認証状態 (JWT, currentUser, isLoggedIn)
+    auth.ts            # 認証状態 (JWT, ログイン中のユーザ)
     timeSync.ts        # オフセット同期 (approxNow())
     points*.ts         # ポイント関連状態
     notifications.ts   # グローバル通知
@@ -166,7 +167,7 @@ src/
   lib/                 # 汎用ユーティリティ
     cdn.ts             # toCdnUrl() 関数 (CDN URL 正規化)
     jwt.ts             # JWT デコード / 有効性確認
-    utils.ts           # 日付フォーマット等
+    utils.ts           # クラス名の結合等
 
   types/               # TypeScript 型定義
     auction-item.ts    # オークション商品インタフェース
@@ -197,12 +198,13 @@ npm ci
 
 ### 2. 環境変数の設定
 
-開発環境向け `.env.local` を作成してください。テンプレート:
+開発時の接続先は `.env.development` で `https://localhost:5000` (Backend の `https` プロファイル) に設定済みです。変える場合だけ `.env.local` を作成してください。
 
 ```
-VITE_API_BASE_URL=http://localhost:5000
-VITE_SIGNALR_HUB_URL=http://localhost:5000/auction-hub
+VITE_API_BASE_URL=http://localhost:5018
 ```
+
+SignalR Hub には `VITE_API_BASE_URL` と同じホストの `/auctionHub` で接続します。
 
 ### 3. 開発サーバの起動
 
@@ -210,12 +212,7 @@ VITE_SIGNALR_HUB_URL=http://localhost:5000/auction-hub
 npm run dev
 ```
 
-デフォルトでは `http://localhost:5173` で起動します。ポート固定が必要な場合は `--port` オプションを使用:
-
-```bash
-npm run dev -- --port 3000
-
-```
+`http://localhost:8080` で起動します。ポートは `vite.config.ts` で固定しています。変える場合は Backend の `Cors:AllowedOrigins` にも追加してください。
 
 ### 4. ビルド
 
@@ -237,13 +234,14 @@ npm run preview
 
 ## NPM スクリプト
 
-| コマンド             | 説明                                |
-| -------------------- | ----------------------------------- |
-| `npm run dev`        | 開発サーバ起動 (ホットリロード有効) |
-| `npm run build`      | 本番向けビルド (dist/ 出力)         |
-| `npm run preview`    | ビルド出力のローカルプレビュー      |
-| `npm run type-check` | TypeScript 型チェック               |
-| `npm run lint`       | ESLint + Prettier チェック          |
+| コマンド          | 説明                                |
+| ----------------- | ----------------------------------- |
+| `npm run dev`     | 開発サーバ起動 (ホットリロード有効) |
+| `npm run build`   | 型チェック + 本番ビルド (dist/ 出力) |
+| `npm run preview` | ビルド出力のローカルプレビュー      |
+| `npm test`        | テスト実行 (Vitest)                 |
+
+PR と `master` への push では `.github/workflows/ci.yml` がビルドとテストを実行します。
 
 ## 開発ガイドライン
 
@@ -263,7 +261,7 @@ npm run preview
 ### 非同期データ処理
 
 - HTTP リクエスト: `src/api/` 経由の Axios
-- レスポンスヘッダからの `serverTimeUtc` 抽出は自動 (インターセプタ)
+- `serverTimeUtc` の反映は自動 (インターセプタ)
 - リアルタイムイベント: `src/realtime/auctionHub.ts` 経由
 
 ### 時刻操作
@@ -290,18 +288,6 @@ npm run preview
 
 本リポジトリは教育・研究目的のため、セキュリティまたは重大バグ報告以外のイシューは受け付けていません。
 
-## ライセンス
-
-ソース公開 (再頒布不可) ポリシーに準拠。詳細は各リポジトリの LICENSE を参照してください。
-
-### スクリプト
-
-| コマンド          | 説明                          |
-| ----------------- | ----------------------------- |
-| `npm run dev`     | 開発サーバ (HMR)              |
-| `npm run build`   | 型チェック + 本番ビルド (ESM) |
-| `npm run preview` | ローカルで dist プレビュー    |
-
 ## 環境変数
 
 | 変数                | 用途           | 備考 |
@@ -318,13 +304,13 @@ npm run preview
 
 ## デプロイ
 
-GitHub Actions (`.github/workflows/deploy.yml`) で:
+タグの push または手動実行で、GitHub Actions (`.github/workflows/deploy.yml`) が次を行います:
 
 1. `npm ci`
 2. `npm run build`
 3. `rsync` で `dist/` → サーバ ディレクトリ同期 (SPA fallback 設定必要)
 
-必要シークレット: `DEPLOY_SSH_KEY` (パスフレーズ無し推奨)。接続先ホスト/パスはワークフロー内にハードコードされているため変更時は PR で調整。
+必要シークレット: `DEPLOY_SSH_KEY` (パスフレーズ無し推奨)、`DEPLOY_HOST` (接続先ホスト)。配置先のパスとポートはワークフロー内に書かれているため変更時は PR で調整。
 
 ## ライセンス
 
@@ -360,5 +346,3 @@ GitHub Actions (`.github/workflows/deploy.yml`) で:
 | 時刻同期ストア          | `src/stores/timeSync.ts`                     |
 | オークション詳細        | `src/views/auction/AuctionDetailView.vue`    |
 | 商品一覧 (リアルタイム) | `src/components/AuctionItemRealtimeGrid.vue` |
-
--
