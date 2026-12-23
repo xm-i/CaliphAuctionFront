@@ -22,7 +22,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "dependencies": {
     "@formkit/auto-animate": "^0.8.2",
@@ -48,12 +49,14 @@
     "zod": "^3.23.8"
   },
   "devDependencies": {
-    "@types/node": "^20.14.5",
+    "@types/node": "^24.19.5",
     "@vitejs/plugin-vue": "^6.0.7",
     "autoprefixer": "^10.4.19",
+    "happy-dom": "^21.0.4",
     "tailwindcss": "^3.4.4",
     "typescript": "^5.4.5",
     "vite": "^8.0.16",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.4.4"
   },
   "optionalDependencies": {
