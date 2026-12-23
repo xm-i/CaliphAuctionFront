@@ -59,7 +59,8 @@ api.interceptors.response.use(
       const store = useTimeSyncStore();
       const body = res.data as any;
       if (body && typeof body === "object" && body.serverTimeUtc) {
-        const parsed = Date.parse(body.serverTimeUtc);
+        // reviveDates で Date になっている。Date.parse に渡すとミリ秒が失われる
+        const parsed = new Date(body.serverTimeUtc).getTime();
         if (Number.isFinite(parsed)) {
           const end = Date.now();
           const start = (res.config as any).__requestStart as
