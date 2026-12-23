@@ -1,5 +1,5 @@
 import path from "path";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import vue from "@vitejs/plugin-vue";
 
 import tailwind from "tailwindcss";
@@ -26,5 +26,9 @@ export default defineConfig({
     port: 8080,
     strictPort: true,
     host: true,
+  },
+  test: {
+    environment: "happy-dom",
+    include: ["src/**/*.test.ts"],
   },
 });
