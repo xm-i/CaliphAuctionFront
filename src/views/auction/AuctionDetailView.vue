@@ -97,13 +97,6 @@ const statusBadge = computed(() => {
 });
 
 onMounted(async () => {
-  try {
-    const data = await getAuctionItem(itemId);
-    item.value = data;
-  } finally {
-    loading.value = false;
-  }
-  await auctionHub.subscribeItem(itemId);
   unbindUpdate = auctionHub.onBidUpdate((u: BidUpdateDto) => {
     if (!item.value || u.auctionItemId !== itemId) return;
     const oldPrice = item.value.currentPrice;
@@ -127,16 +120,29 @@ onMounted(async () => {
     if (item.value?.status === AuctionStatus.Ended) return;
     await onTimerFinished();
   });
+  unbindResync = auctionHub.onResync(() => void refreshDetail());
+  void auctionHub.subscribeItem(itemId);
+
+  try {
+    const data = await getAuctionItem(itemId);
+    item.value = data;
+  } finally {
+    loading.value = false;
+  }
 });
 
 let unbindUpdate: (() => void) | null = null;
 let unbindClosed: (() => void) | null = null;
+let unbindResync: (() => void) | null = null;
 onUnmounted(async () => {
   if (unbindUpdate) {
     unbindUpdate();
   }
   if (unbindClosed) {
     unbindClosed();
+  }
+  if (unbindResync) {
+    unbindResync();
   }
   await auctionHub.unsubscribeItem(itemId);
 });
@@ -147,7 +153,7 @@ async function refreshDetail() {
     const fresh = await getAuctionItem(item.value.id);
     item.value = fresh;
   } catch (e: any) {
-    errorMessage.value = "入札後の情報取得に失敗しました";
+    errorMessage.value = "最新情報の取得に失敗しました";
   }
 }
 

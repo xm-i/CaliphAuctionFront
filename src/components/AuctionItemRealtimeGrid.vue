@@ -94,7 +94,7 @@ async function doRefill() {
     }
     if (toAdd.length > 0) {
       items.value.push(...toAdd);
-      void auctionHub.setVisibleItems(items.value.map((x) => x.id));
+      void syncVisibleItems();
     }
   } finally {
     refilling = false;
@@ -122,6 +122,8 @@ async function load() {
 
 let unbindUpdate: (() => void) | null = null;
 let unbindClosed: (() => void) | null = null;
+let unbindResync: (() => void) | null = null;
+let unmounted = false;
 
 async function refreshItem(id: number) {
   const index = items.value.findIndex((x) => x.id === id);
@@ -163,13 +165,17 @@ function attachHubHandlers() {
       await refreshItem(closed.auctionItemId);
     }
   );
+
+  unbindResync = auctionHub.onResync(() => void reloadAll());
 }
 
 function detachHubHandlers() {
   if (unbindUpdate) unbindUpdate();
   if (unbindClosed) unbindClosed();
+  if (unbindResync) unbindResync();
   unbindUpdate = null;
   unbindClosed = null;
+  unbindResync = null;
 }
 
 async function onRefresh(id: number) {
@@ -177,19 +183,25 @@ async function onRefresh(id: number) {
 }
 
 onMounted(async () => {
-  await load();
-  await auctionHub.setVisibleItems(items.value.map((x) => x.id));
   attachHubHandlers();
+  await reloadAll();
 });
 
 onUnmounted(() => {
+  unmounted = true;
   detachHubHandlers();
   clearAllRemovalTimers();
 });
 
+async function syncVisibleItems() {
+  // 画面を離れた後に取得が終わった場合、移動先の購読を上書きしない
+  if (unmounted) return;
+  await auctionHub.setVisibleItems(items.value.map((x) => x.id));
+}
+
 async function reloadAll() {
   await load();
-  await auctionHub.setVisibleItems(items.value.map((x) => x.id));
+  await syncVisibleItems();
 }
 
 defineExpose({ reload: reloadAll });
