@@ -310,7 +310,7 @@ PR と `master` への push では `.github/workflows/ci.yml` がビルドとテ
 2. `npm run build`
 3. `rsync` で `dist/` → サーバ ディレクトリ同期 (SPA fallback 設定必要)
 
-必要シークレット: `DEPLOY_SSH_KEY` (パスフレーズ無し推奨)。`DEPLOY_HOST` (接続先ホスト)。配置先のパスとポートはワークフロー内に書かれているため変更時は PR で調整。
+必要シークレット: `DEPLOY_SSH_KEY` (パスフレーズ無し推奨)、`DEPLOY_HOST` (接続先ホスト)。配置先のパスとポートはワークフロー内に書かれているため変更時は PR で調整。
 
 ## ライセンス
 
