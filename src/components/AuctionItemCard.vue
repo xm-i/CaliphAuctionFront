@@ -98,7 +98,7 @@ watch(
         </div>
       </div>
       <CardTitle
-        class="px-1 text-sm font-semibold leading-tight line-clamp-2 min-h-[2.5rem]"
+        class="px-1 text-sm font-semibold leading-tight line-clamp-2 min-h-[2.5em]"
       >
         <router-link
           :to="`/auction/${item.id}`"

@@ -158,12 +158,12 @@ function isActive(path: string) {
     :class="{
       'shadow-light': mode === 'light',
       'shadow-dark': mode === 'dark',
-      'w-[92%] md:w-[78%] lg:w-[76%] xl:max-w-screen-xl top-4 mx-auto sticky z-40 flex justify-between items-center px-4 py-2 rounded-2xl glass elevation-1 soft-transition': true,
+      'w-[92%] md:w-[78%] lg:w-[76%] xl:w-[96%] xl:max-w-screen-xl top-4 mx-auto sticky z-40 flex justify-between items-center px-4 py-2 rounded-2xl glass elevation-1 soft-transition': true,
     }"
   >
     <a
       href="/"
-      class="font-bold text-lg flex items-center group"
+      class="font-bold text-lg flex shrink-0 items-center whitespace-nowrap group"
       aria-label="カリフオークション ホーム"
     >
       <img
@@ -175,11 +175,12 @@ function isActive(path: string) {
       />
       <span
         class="text-gradient-primary tracking-tight group-hover:opacity-90 transition-opacity"
+        :class="{ 'hidden sm:inline': isAuthenticated }"
         >カリフオークション</span
       >
     </a>
     <!-- Mobile -->
-    <div class="flex items-center lg:hidden">
+    <div class="flex items-center xl:hidden">
       <div class="flex items-center gap-3">
         <template v-if="isAuthenticated">
           <Button
@@ -349,7 +350,7 @@ function isActive(path: string) {
     </div>
 
     <!-- Desktop -->
-    <NavigationMenu class="hidden lg:block" :key="navMenuKey">
+    <NavigationMenu class="hidden xl:block" :key="navMenuKey">
       <NavigationMenuList>
         <NavigationMenuItem>
           <NavigationMenuTrigger
@@ -393,7 +394,7 @@ function isActive(path: string) {
             </div>
           </NavigationMenuContent>
         </NavigationMenuItem>
-        <NavigationMenuItem>
+        <NavigationMenuItem class="flex items-center gap-1">
           <NavigationMenuLink asChild>
             <Button
               v-for="{ to, label } in visibleRouteList"
@@ -437,7 +438,7 @@ function isActive(path: string) {
       </NavigationMenuList>
     </NavigationMenu>
 
-    <div class="hidden lg:flex">
+    <div class="hidden xl:flex">
       <div class="flex items-center gap-3">
         <template v-if="isAuthenticated">
           <Button
