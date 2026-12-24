@@ -1,22 +1,22 @@
 <script setup lang="ts">
 import { searchAuctions, type SearchResponse } from "@/api/auction";
 import AuctionItemCard from "@/components/AuctionItemCard.vue";
+import { GENIE_IMAGES } from "@/components/lamp/genie";
+import { useExpiryCheck } from "@/composables/useExpiryCheck";
 import { useRealtimeAuctionItems } from "@/composables/useRealtimeAuctionItems";
+import { useServerNow } from "@/composables/useServerNow";
 
 const props = withDefaults(
   defineProps<{
     fetchFn?: () => Promise<SearchResponse>;
     maxCount?: number | null;
-    gridClass?: string;
     emptyMessage?: string | null;
   }>(),
   {
     fetchFn: () => searchAuctions(),
     maxCount: null,
-    gridClass:
-      "grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6",
     emptyMessage: "商品が見つかりませんでした",
-  }
+  },
 );
 
 const { items, loading, error, reloadAll, refreshItem } =
@@ -25,61 +25,99 @@ const { items, loading, error, reloadAll, refreshItem } =
     maxCount: () => props.maxCount,
   });
 
+const now = useServerNow();
+
 async function onRefresh(id: number) {
-  await refreshItem(id);
+  try {
+    await refreshItem(id);
+  } catch {
+    // 失敗の通知は API クライアントが出す
+  }
 }
+useExpiryCheck(items, now, onRefresh);
 
 defineExpose({ reload: reloadAll });
 </script>
 
 <template>
-  <div class="space-y-4">
-    <div class="flex items-center justify-end gap-4">
+  <div>
+    <div class="toolbar">
+      <div><slot /></div>
       <button
         type="button"
-        @click="reloadAll"
-        class="inline-flex items-center gap-1 rounded-md border border-border/60 bg-background/60 px-2.5 py-1.5 text-xs sm:text-sm font-medium hover:bg-accent/50 hover:text-accent-foreground transition focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:opacity-50 disabled:pointer-events-none"
+        class="lamp-link"
         :disabled="loading"
-        aria-label="再読み込み"
+        @click="reloadAll"
       >
-        <svg
-          class="w-4 h-4"
-          :class="loading ? 'animate-spin' : ''"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <polyline points="23 4 23 10 17 10" />
-          <polyline points="1 20 1 14 7 14" />
-          <path d="M3.51 9a9 9 0 0114.85-3.36L23 10" />
-          <path d="M20.49 15a9 9 0 01-14.85 3.36L1 14" />
-        </svg>
-        <span class="hidden sm:inline" v-if="!loading">再読み込み</span>
-        <span class="hidden sm:inline" v-else>更新中…</span>
+        {{ loading ? "更新中…" : "再読み込み" }}
       </button>
     </div>
-    <div v-if="loading" class="text-center text-muted-foreground">
-      読み込み中...
-    </div>
-    <div v-else-if="error" class="text-center text-red-500">{{ error }}</div>
-    <div v-else>
-      <div :class="props.gridClass" v-auto-animate>
+    <p v-if="error" class="message failed" role="alert">{{ error }}</p>
+    <p v-else-if="loading && !items.length" class="message">読み込み中...</p>
+    <template v-else>
+      <ul v-auto-animate :class="{ loading }">
         <AuctionItemCard
           v-for="item in items"
           :key="item.id"
           :item="item"
+          :now="now"
           @refresh="onRefresh(item.id)"
         />
-      </div>
-      <div
-        v-if="!items.length && props.emptyMessage"
-        class="text-center text-muted-foreground py-8"
-      >
+      </ul>
+      <p v-if="!items.length && props.emptyMessage" class="message">
+        <img :src="GENIE_IMAGES.normal" alt="" />
         {{ props.emptyMessage }}
-      </div>
-    </div>
+      </p>
+    </template>
   </div>
 </template>
+
+<style scoped>
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  margin-bottom: 14px;
+}
+.toolbar button {
+  flex: none;
+}
+.toolbar button:disabled {
+  opacity: 0.6;
+}
+ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(204px, 1fr));
+  gap: 40px 24px;
+  margin: 0;
+  padding: 6px 0 0;
+  list-style: none;
+}
+ul.loading {
+  opacity: 0.5;
+}
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 28px 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.message img {
+  height: 150px;
+}
+.failed {
+  color: var(--hot);
+}
+@media (max-width: 699px) {
+  ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 34px 16px;
+  }
+}
+</style>

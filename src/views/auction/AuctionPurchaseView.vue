@@ -9,7 +9,11 @@ import {
 } from "@/api/purchases";
 import { getAuctionItem } from "@/api/auction";
 import { useAuth } from "@/composables/useAuth";
+import BusyOverlay from "@/components/lamp/BusyOverlay.vue";
+import FormField from "@/components/lamp/FormField.vue";
+import PageHead from "@/components/lamp/PageHead.vue";
 import { Button } from "@/components/ui/button";
+import Input from "@/components/ui/input/Input.vue";
 import {
   Select,
   SelectTrigger,
@@ -23,13 +27,21 @@ import {
   prefectures as prefectureData,
   findPrefecture,
 } from "@/constants/prefectures";
+import {
+  carrierLabel,
+  carrierOptions,
+  timeSlotLabel,
+  timeSlotOptions,
+} from "@/constants/delivery";
+import { toCdnUrl } from "@/lib/cdn";
 import type { DepositResponse } from "@/api/points";
-import { Separator } from "@/components/ui/separator";
+
+const props = defineProps<{ id: string }>();
 
 const route = useRoute();
 const router = useRouter();
 const { isAuthenticated } = useAuth();
-const auctionId = Number(route.params.id);
+const auctionId = Number(props.id);
 
 const loading = ref(true);
 const submitting = ref(false);
@@ -58,38 +70,9 @@ function formatDate(d: Date) {
 const today = new Date();
 const minDeliveryDate = formatDate(today);
 const maxDeliveryDate = formatDate(
-  new Date(today.getFullYear(), today.getMonth(), today.getDate() + 13)
+  new Date(today.getFullYear(), today.getMonth(), today.getDate() + 13),
 );
 
-// 選択肢
-interface Option {
-  label: string;
-  value: number;
-}
-const timeSlotOptions: Option[] = [
-  { label: "08:00 - 10:00", value: 1 },
-  { label: "10:00 - 12:00", value: 2 },
-  { label: "12:00 - 14:00", value: 3 },
-  { label: "14:00 - 16:00", value: 4 },
-  { label: "16:00 - 18:00", value: 5 },
-  { label: "18:00 - 20:00", value: 6 },
-  { label: "19:00 - 21:00", value: 7 },
-];
-const carrierOptions: Option[] = [
-  { label: "シロネコ便", value: 1 },
-  { label: "ペリカン急便", value: 2 },
-  { label: "カモメエクスプレス", value: 3 },
-  { label: "ラビット宅配", value: 4 },
-  { label: "ツバメ航空陸送", value: 5 },
-];
-
-function timeSlotLabel(code: number) {
-  // コードは常に正しい前提
-  return timeSlotOptions.find((o) => o.value === code)!.label;
-}
-function carrierLabel(code: number) {
-  return carrierOptions.find((o) => o.value === code)!.label;
-}
 const depositToken = ref(""); // 決済モーダル完了後にセット
 const showPaymentModal = ref(false);
 
@@ -219,6 +202,10 @@ async function onPaymentCompleted(deposit: DepositResponse) {
   }
 }
 
+function backToItem() {
+  router.replace({ name: "auction-detail", params: { id: auctionId } });
+}
+
 async function onPaymentModalClosed() {
   showPaymentModal.value = false;
   // モーダルクローズ後に最新状況を取得
@@ -227,257 +214,245 @@ async function onPaymentModalClosed() {
 </script>
 
 <template>
-  <div class="relative max-w-3xl mx-auto p-6 space-y-8">
-    <div v-if="loading" class="space-y-4">
-      <div class="h-7 w-40 bg-muted/40 rounded animate-pulse" />
-      <div class="h-40 bg-muted/30 rounded animate-pulse" />
-    </div>
-    <template v-else>
-      <h1 class="text-2xl font-semibold tracking-tight flex items-center gap-2">
-        落札商品購入
-        <span v-if="auction" class="text-sm text-muted-foreground"
-          >#{{ auction.id }} {{ auction.name }}</span
-        >
-      </h1>
-      <div v-if="error" class="text-sm text-destructive">{{ error }}</div>
-      <Separator />
-
-      <div v-if="purchased" class="space-y-4 bg-card/60 p-4 rounded-lg border">
-        <h2 class="text-base font-semibold">購入済み情報</h2>
-        <ul class="text-sm grid grid-cols-2 gap-y-1 gap-x-4">
-          <li>
-            <span class="text-muted-foreground/70">配送業者:</span>
-            {{ carrierLabel(status!.shippingCarrier!) }}
-          </li>
-          <li>
-            <span class="text-muted-foreground/70">お届け日:</span>
-            {{ status!.deliveryDate }}
-          </li>
-          <li>
-            <span class="text-muted-foreground/70">時間帯:</span>
-            {{ timeSlotLabel(status!.deliveryTimeSlot!) }}
-          </li>
-          <li class="col-span-2">
-            <span class="text-muted-foreground/70">お届け先:</span>
-            {{ status!.prefecture }} {{ status!.city }}
-            {{ status!.addressLine1 }} {{ status!.addressLine2 }}
-          </li>
-        </ul>
-        <div class="pt-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            @click="
-              () =>
-                router.replace({
-                  name: 'auction-detail',
-                  params: { id: auctionId },
-                })
-            "
-            >戻る</Button
-          >
-        </div>
-      </div>
-
-      <div v-else class="space-y-6">
-        <div class="bg-card/60 p-4 rounded-lg border space-y-4">
-          <h2 class="text-base font-semibold">配送先情報</h2>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-            <div>
-              <label class="block text-xs font-medium mb-1"
-                >都道府県
-                <span class="text-destructive" v-if="prefectureError"
-                  >*</span
-                ></label
-              >
-              <Select v-model="prefecture">
-                <SelectTrigger class="w-full">
-                  <SelectValue placeholder="選択してください" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem
-                      v-for="p in availablePrefectures"
-                      :key="p"
-                      :value="p"
-                      >{{ p }}</SelectItem
-                    >
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-              <p
-                v-if="prefectureError"
-                class="mt-1 text-[11px] text-destructive"
-              >
-                {{ prefectureError }}
-              </p>
-            </div>
-            <div>
-              <label class="block text-xs font-medium mb-1"
-                >市区町村
-                <span class="text-destructive" v-if="cityError">*</span></label
-              >
-              <Select v-model="city" :disabled="!prefecture">
-                <SelectTrigger class="w-full">
-                  <SelectValue
-                    :placeholder="
-                      prefecture ? '選択してください' : '先に都道府県を選択'
-                    "
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem
-                      v-for="c in availableCities"
-                      :key="c"
-                      :value="c"
-                      >{{ c }}</SelectItem
-                    >
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-              <p v-if="cityError" class="mt-1 text-[11px] text-destructive">
-                {{ cityError }}
-              </p>
-            </div>
-            <div class="md:col-span-2">
-              <label class="block text-xs font-medium mb-1">住所１</label>
-              <input
-                v-model="addressLine1"
-                type="text"
-                class="w-full rounded-md border bg-background px-3 py-2 text-sm"
-              />
-            </div>
-            <div class="md:col-span-2">
-              <label class="block text-xs font-medium mb-1"
-                >住所２ (任意)</label
-              >
-              <input
-                v-model="addressLine2"
-                type="text"
-                class="w-full rounded-md border bg-background px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label class="block text-xs font-medium mb-1">お届け日</label>
-              <input
-                v-model="deliveryDate"
-                type="date"
-                :min="minDeliveryDate"
-                :max="maxDeliveryDate"
-                class="w-full rounded-md border bg-background px-3 py-2 text-sm"
-              />
-              <p class="mt-1 text-[11px] text-muted-foreground">
-                選択可能期間: {{ minDeliveryDate }} 〜 {{ maxDeliveryDate }}
-              </p>
-            </div>
-            <div>
-              <label class="block text-xs font-medium mb-1">時間帯コード</label>
-              <Select v-model="deliveryTimeSlot">
-                <SelectTrigger class="w-full">
-                  <SelectValue placeholder="選択してください" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem
-                      v-for="opt in timeSlotOptions"
-                      :key="opt.value"
-                      :value="String(opt.value)"
-                    >
-                      {{ opt.label }}
-                    </SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label class="block text-xs font-medium mb-1"
-                >配送業者コード</label
-              >
-              <Select v-model="shippingCarrier">
-                <SelectTrigger class="w-full">
-                  <SelectValue placeholder="選択してください" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem
-                      v-for="opt in carrierOptions"
-                      :key="opt.value"
-                      :value="String(opt.value)"
-                    >
-                      {{ opt.label }}
-                    </SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </div>
-        <div class="flex items-center gap-3">
-          <Button
-            :disabled="!canOpenPayment"
-            @click="openPaymentModal"
-            class="min-w-40"
-          >
-            <span v-if="!submitting">決済方法を選択して購入</span>
-            <span v-else class="flex items-center gap-2">
-              <span class="animate-spin">⟳</span> 実行中...
-            </span>
-          </Button>
-          <Button
-            variant="secondary"
-            @click="
-              () =>
-                router.replace({
-                  name: 'auction-detail',
-                  params: { id: auctionId },
-                })
-            "
-            >戻る</Button
-          >
-        </div>
-      </div>
+  <PageHead title="落札商品購入">
+    <template v-if="auction" #figure>
+      <span class="picture"
+        ><img :src="toCdnUrl(auction.imageUrl)" alt=""
+      /></span>
     </template>
-  </div>
+    <p v-if="auction" class="item">
+      <span>#{{ auction.id }}</span> {{ auction.name }}
+    </p>
+    <p v-if="auction">
+      落札価格: {{ (auction.currentPrice || 0).toLocaleString() }}円
+    </p>
+    <p v-if="loading">読み込み中…</p>
+    <p v-if="error" class="failed" role="alert">{{ error }}</p>
+  </PageHead>
+  <section class="lamp-section">
+    <div v-if="purchased && status" class="lamp-inner purchased">
+      <h2 class="lamp-h2">購入済み情報</h2>
+      <dl class="lamp-rows">
+        <div>
+          <dt>配送業者</dt>
+          <dd>{{ carrierLabel(status.shippingCarrier) }}</dd>
+        </div>
+        <div>
+          <dt>お届け日</dt>
+          <dd>{{ status.deliveryDate }}</dd>
+        </div>
+        <div>
+          <dt>時間帯</dt>
+          <dd>{{ timeSlotLabel(status.deliveryTimeSlot) }}</dd>
+        </div>
+        <div>
+          <dt>お届け先</dt>
+          <dd>
+            {{ status.prefecture }} {{ status.city }} {{ status.addressLine1 }}
+            {{ status.addressLine2 }}
+          </dd>
+        </div>
+      </dl>
+      <Button variant="outline" class="mt-6" @click="backToItem">戻る</Button>
+    </div>
+    <div v-else-if="!loading" class="lamp-inner">
+      <h2 class="lamp-h2">配送先情報</h2>
+      <div class="fields">
+        <FormField v-slot="{ field }" label="都道府県" :error="prefectureError">
+          <Select v-model="prefecture">
+            <SelectTrigger v-bind="field">
+              <SelectValue placeholder="選択してください" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem
+                  v-for="p in availablePrefectures"
+                  :key="p"
+                  :value="p"
+                  >{{ p }}</SelectItem
+                >
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </FormField>
+        <FormField v-slot="{ field }" label="市区町村" :error="cityError">
+          <Select v-model="city" :disabled="!prefecture">
+            <SelectTrigger v-bind="field">
+              <SelectValue
+                :placeholder="
+                  prefecture ? '選択してください' : '先に都道府県を選択'
+                "
+              />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem v-for="c in availableCities" :key="c" :value="c">{{
+                  c
+                }}</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </FormField>
+
+        <FormField v-slot="{ field }" label="住所１" class="wide">
+          <Input v-model="addressLine1" v-bind="field" type="text" />
+        </FormField>
+        <FormField v-slot="{ field }" label="住所２ (任意)" class="wide">
+          <Input v-model="addressLine2" v-bind="field" type="text" />
+        </FormField>
+        <FormField v-slot="{ field }" label="お届け日" class="wide">
+          <Input
+            v-model="deliveryDate"
+            v-bind="field"
+            type="date"
+            :min="minDeliveryDate"
+            :max="maxDeliveryDate"
+          />
+          <p class="hint">
+            選択可能期間: {{ minDeliveryDate }} 〜 {{ maxDeliveryDate }}
+          </p>
+        </FormField>
+        <FormField v-slot="{ field }" label="時間帯コード">
+          <Select v-model="deliveryTimeSlot">
+            <SelectTrigger v-bind="field">
+              <SelectValue placeholder="選択してください" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem
+                  v-for="opt in timeSlotOptions"
+                  :key="opt.value"
+                  :value="String(opt.value)"
+                  >{{ opt.label }}</SelectItem
+                >
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </FormField>
+        <FormField v-slot="{ field }" label="配送業者コード">
+          <Select v-model="shippingCarrier">
+            <SelectTrigger v-bind="field">
+              <SelectValue placeholder="選択してください" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem
+                  v-for="opt in carrierOptions"
+                  :key="opt.value"
+                  :value="String(opt.value)"
+                  >{{ opt.label }}</SelectItem
+                >
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </FormField>
+      </div>
+      <div class="actions">
+        <Button size="lg" :disabled="!canOpenPayment" @click="openPaymentModal">
+          {{ submitting ? "実行中..." : "決済方法を選択して購入" }}
+        </Button>
+        <Button variant="outline" @click="backToItem">戻る</Button>
+      </div>
+    </div>
+  </section>
   <PaymentMethodModal
     :open="showPaymentModal"
     :amount="auction?.currentPrice || 0"
-    title="支払い方法の選択"
-    purpose="purchase"
     @close="onPaymentModalClosed"
     @completed="onPaymentCompleted"
   >
-    <div
-      v-if="auction"
-      class="rounded-md border bg-background/60 backdrop-blur px-3 py-2 text-[11px] leading-relaxed space-y-1"
-    >
-      <div class="flex items-center justify-between text-xs font-medium">
-        <span class="truncate max-w-[60%]" :title="auction.name"
-          >#{{ auction.id }} {{ auction.name }}</span
-        >
-        <span class="tabular-nums"
-          >落札価格: ￥{{ (auction.currentPrice || 0).toLocaleString() }}</span
-        >
+    <dl v-if="auction" class="lamp-rows">
+      <div>
+        <dt class="modal-item">#{{ auction.id }} {{ auction.name }}</dt>
+        <dd>落札価格: {{ (auction.currentPrice || 0).toLocaleString() }}円</dd>
       </div>
-    </div>
+    </dl>
   </PaymentMethodModal>
-  <!-- Purchasing overlay -->
-  <div
-    v-if="purchasing"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
-  >
-    <div
-      class="flex flex-col items-center gap-4 px-6 py-8 rounded-lg border bg-card/70 shadow-lg"
-    >
-      <span
-        class="inline-block h-10 w-10 animate-spin rounded-full border-2 border-primary border-t-transparent"
-      ></span>
-      <div class="flex flex-col items-center gap-1">
-        <p class="text-sm font-medium tracking-tight">購入処理中...</p>
-        <p class="text-[11px] text-muted-foreground">
-          しばらくそのままでお待ちください
-        </p>
-      </div>
-    </div>
-  </div>
+  <BusyOverlay v-if="purchasing" title="購入処理中...">
+    しばらくそのままでお待ちください
+  </BusyOverlay>
 </template>
+
+<style scoped>
+.picture {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 190px;
+  height: 190px;
+  margin: 0 56px -34px 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 8px var(--gold);
+}
+.picture img {
+  width: 78%;
+  height: 60%;
+  object-fit: contain;
+  filter: brightness(1.045);
+}
+.item {
+  padding-right: 280px;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.failed {
+  color: var(--hot);
+  font-weight: 700;
+}
+.purchased .lamp-rows {
+  max-width: 820px;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 24px;
+  max-width: 820px;
+  padding-top: 22px;
+  border-top: 2px solid var(--ink);
+}
+.wide {
+  grid-column: 1 / -1;
+}
+.hint {
+  margin: 0;
+  font-size: 15px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 32px;
+}
+.modal-item {
+  flex: 1 1 200px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 999px) {
+  .picture {
+    width: 112px;
+    height: 112px;
+    margin: 0 8px -18px 0;
+    box-shadow: 0 0 0 6px var(--gold);
+  }
+  .item {
+    padding: 10px 0 0;
+    font-size: 18px;
+  }
+}
+@media (max-width: 699px) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .actions > * {
+    width: 100%;
+  }
+}
+</style>

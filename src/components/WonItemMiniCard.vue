@@ -1,53 +1,98 @@
 <script setup lang="ts">
 import type { SearchItemDto } from "@/api/auction";
-import { computed, ref } from "vue";
 import { toCdnUrl } from "@/lib/cdn";
 
-const props = defineProps<{ item: SearchItemDto }>();
-const imgLoaded = ref(false);
-
-const price = computed(() => props.item.currentPrice.toLocaleString());
+/** 落札した商品の1行 */
+defineProps<{ item: SearchItemDto }>();
 </script>
 
 <template>
-  <div
-    class="group relative rounded-lg border bg-card/70 backdrop-blur-sm overflow-hidden hover:border-primary/40 transition flex flex-col"
-  >
-    <router-link :to="`/auction/${item.id}`" class="block overflow-hidden">
-      <img
-        :src="toCdnUrl(item.thumbnailImageUrl)"
-        :alt="item.name"
-        class="w-full aspect-[4/3] object-cover group-hover:scale-[1.03] transition-transform duration-500"
-        loading="lazy"
-        @load="imgLoaded = true"
-      />
+  <li>
+    <router-link :to="`/auction/${item.id}`">
+      <span class="photo"
+        ><img :src="toCdnUrl(item.thumbnailImageUrl)" alt="" loading="lazy"
+      /></span>
+      <span class="name">{{ item.name }}</span>
+      <span class="result">
+        <span class="price"
+          >{{ item.currentPrice.toLocaleString()
+          }}<span class="yen">円</span></span
+        >
+        <span class="state" :class="{ purchased: item.purchased }">{{
+          item.purchased ? "購入済" : "獲得"
+        }}</span>
+      </span>
     </router-link>
-    <div class="p-2 flex flex-col gap-1 flex-1">
-      <h3
-        class="text-[12px] font-medium leading-tight line-clamp-2 min-h-[2.5em]"
-      >
-        <router-link :to="`/auction/${item.id}`" class="hover:underline">{{
-          item.name
-        }}</router-link>
-      </h3>
-      <div class="mt-auto flex items-center justify-between text-[11px]">
-        <span class="font-semibold text-primary tabular-nums"
-          >¥{{ price }}</span
-        >
-        <span
-          v-if="(item as any).purchased"
-          class="px-1.5 py-0.5 rounded bg-emerald-600/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30"
-          >購入済</span
-        >
-        <span
-          v-else
-          class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
-          >獲得</span
-        >
-      </div>
-    </div>
-    <div
-      class="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity bg-gradient-to-br from-primary/10 via-transparent to-fuchsia-400/10"
-    ></div>
-  </div>
+  </li>
 </template>
+
+<style scoped>
+li {
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+}
+a {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 96px;
+  padding: 10px 4px;
+}
+.photo {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: inset 0 0 0 3px var(--smoke);
+}
+.photo img {
+  width: 70%;
+  height: 56%;
+  object-fit: contain;
+}
+.name {
+  flex: 1;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-width: 0;
+  font-weight: 700;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+a:hover .name {
+  text-decoration: underline;
+}
+.result {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.price {
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.yen {
+  font-size: 14px;
+}
+.state {
+  padding: 0 12px;
+  border-radius: 13px;
+  background: var(--gold);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 26px;
+}
+.state.purchased {
+  background: var(--smoke);
+}
+</style>

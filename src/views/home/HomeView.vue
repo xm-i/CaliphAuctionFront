@@ -8,9 +8,10 @@ import LampScene from "@/components/home/LampScene.vue";
 import LampSceneCompact from "@/components/home/LampSceneCompact.vue";
 import RecentBids from "@/components/home/RecentBids.vue";
 import BidBand from "@/components/lamp/BidBand.vue";
-import LampLayout from "@/components/lamp/LampLayout.vue";
 import { genieLine, type GenieLine } from "@/components/lamp/genie";
+import { useJoin } from "@/components/lamp/join";
 import { useAuth } from "@/composables/useAuth";
+import { useExpiryCheck } from "@/composables/useExpiryCheck";
 import { useOvertaken } from "@/composables/useOvertaken";
 import { useRealtimeAuctionItems } from "@/composables/useRealtimeAuctionItems";
 import { useRecentBids } from "@/composables/useRecentBids";
@@ -25,6 +26,7 @@ const RECENT_BID_COUNT = 6;
 const RECENT_BID_SEEDS = 4;
 
 const { isAuthenticated, user } = useAuth();
+const join = useJoin();
 const isWide = useMediaQuery("(min-width: 1200px)");
 const now = useServerNow();
 
@@ -72,18 +74,6 @@ const genie = computed<GenieLine>(() => {
   );
 });
 
-// 残り時間がなくなった商品は、終了したのか延長されたのかを確かめる
-const checkedEndTimes = new Map<number, number>();
-watch(now, (ms) => {
-  for (const item of items.value) {
-    const end = item.endTime.getTime();
-    if (item.status === AuctionStatus.Ended || ms - end < 1000) continue;
-    if (checkedEndTimes.get(item.id) === end) continue;
-    checkedEndTimes.set(item.id, end);
-    void refresh(item.id);
-  }
-});
-
 async function refresh(id: number) {
   try {
     await refreshItem(id);
@@ -91,6 +81,8 @@ async function refresh(id: number) {
     // 失敗の通知は API クライアントが出す
   }
 }
+
+useExpiryCheck(items, now, refresh);
 
 let seeded = false;
 watch(
@@ -114,59 +106,57 @@ const sceneProps = computed(() => ({
 </script>
 
 <template>
-  <LampLayout v-slot="{ join }">
-    <component
-      :is="isWide ? LampScene : LampSceneCompact"
-      v-bind="sceneProps"
-      @join="join"
-      @refresh="refresh"
-    >
-      <template #band>
-        <BidBand
-          v-if="lead"
-          :key="lead.id"
-          :item="lead"
-          :checking="(leadSeconds ?? 0) < 0"
-          :is-highest="isLeadHighest"
-          @join="join"
-          @refresh="refresh"
-        >
-          <template #what="{ ended }">
-            <span class="caption">{{
-              ended ? "吸い込まれたのは" : "つぎに吸い込まれるのは"
-            }}</span>
-            <router-link :to="`/auction/${lead.id}`" class="name">{{
-              lead.name
-            }}</router-link>
-          </template>
-          <template #won>
-            <router-link :to="`/auction/${lead.id}`" class="action gold"
-              >落札した商品を見る</router-link
-            >
-          </template>
-        </BidBand>
-        <div v-else class="lamp-status">
-          <template v-if="error">
-            {{ error }}
-            <button type="button" @click="reloadAll">もう一度読み込む</button>
-          </template>
-          <template v-else-if="loading">読み込み中…</template>
-          <template v-else>現在出品されている商品はありません</template>
-        </div>
-      </template>
-    </component>
-    <CategoryBand />
-    <section class="lamp-live">
-      <div class="lamp-live-inner">
-        <CampaignCarpet
-          class="live-campaign"
-          :guest="!isAuthenticated"
-          @join="join"
-        />
-        <RecentBids class="live-bids" :bids="bids" :now="now" />
+  <component
+    :is="isWide ? LampScene : LampSceneCompact"
+    v-bind="sceneProps"
+    @join="join"
+    @refresh="refresh"
+  >
+    <template #band>
+      <BidBand
+        v-if="lead"
+        :key="lead.id"
+        :item="lead"
+        :checking="(leadSeconds ?? 0) < 0"
+        :is-highest="isLeadHighest"
+        @join="join"
+        @refresh="refresh"
+      >
+        <template #what="{ ended }">
+          <span class="caption">{{
+            ended ? "吸い込まれたのは" : "つぎに吸い込まれるのは"
+          }}</span>
+          <router-link :to="`/auction/${lead.id}`" class="name">{{
+            lead.name
+          }}</router-link>
+        </template>
+        <template #won>
+          <router-link :to="`/auction/${lead.id}`" class="action gold"
+            >落札した商品を見る</router-link
+          >
+        </template>
+      </BidBand>
+      <div v-else class="lamp-status">
+        <template v-if="error">
+          {{ error }}
+          <button type="button" @click="reloadAll">もう一度読み込む</button>
+        </template>
+        <template v-else-if="loading">読み込み中…</template>
+        <template v-else>現在出品されている商品はありません</template>
       </div>
-    </section>
-  </LampLayout>
+    </template>
+  </component>
+  <CategoryBand />
+  <section class="lamp-live">
+    <div class="lamp-live-inner">
+      <CampaignCarpet
+        class="live-campaign"
+        :guest="!isAuthenticated"
+        @join="join"
+      />
+      <RecentBids class="live-bids" :bids="bids" :now="now" />
+    </div>
+  </section>
 </template>
 
 <style scoped>

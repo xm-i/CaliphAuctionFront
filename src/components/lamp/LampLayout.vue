@@ -1,48 +1,43 @@
-<script lang="ts">
-// 画面を移るときに前後の画面が重なっても、最後の1つが消えるまで配色を残す
-let mounted = 0;
-</script>
-
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from "vue";
+import { provide, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import PreRegisterModal from "@/components/PreRegisterModal.vue";
 import { usePointsBalanceStore } from "@/stores/pointsBalance";
 import LampFooter from "./LampFooter.vue";
 import LampHeader from "./LampHeader.vue";
+import { joinKey } from "./join";
 import "./lamp.css";
 
-/** 「ランプ」デザインの画面の枠。スロットの join を呼ぶと登録画面が開く */
+/** すべての画面の枠。bare ではヘッダーとフッターを出さない */
+defineProps<{ bare: boolean }>();
+
+const route = useRoute();
+const router = useRouter();
 const pointsStore = usePointsBalanceStore();
 const showPreRegister = ref(false);
 function join() {
   showPreRegister.value = true;
 }
+provide(joinKey, join);
 
-// 登録ダイアログなど、画面の外側に出る部品にも配色を効かせる
-function applyTheme() {
-  document.documentElement.classList.toggle("theme-lamp", mounted > 0);
+function onRegistered() {
+  void pointsStore.updateBalanceFromApi();
+  // 登録するとログインした状態になるので、ログイン画面には残さない
+  if (route.name === "signin") router.replace({ name: "home" });
 }
-onMounted(() => {
-  mounted++;
-  applyTheme();
-});
-onUnmounted(() => {
-  mounted--;
-  applyTheme();
-});
 </script>
 
 <template>
-  <div class="lamp-page" lang="ja">
-    <LampHeader @join="join" />
+  <div class="lamp-page">
+    <LampHeader v-if="!bare" @join="join" />
     <main>
-      <slot :join="join" />
+      <slot />
     </main>
-    <LampFooter />
+    <LampFooter v-if="!bare" />
     <PreRegisterModal
       :open="showPreRegister"
       @update:open="showPreRegister = $event"
-      @registered="pointsStore.updateBalanceFromApi()"
+      @registered="onRegistered"
     />
   </div>
 </template>

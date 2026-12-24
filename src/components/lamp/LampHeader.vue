@@ -1,14 +1,20 @@
 <script setup lang="ts">
-import { onMounted } from "vue";
+import { watch } from "vue";
+import { useRoute } from "vue-router";
 import { useAuth } from "@/composables/useAuth";
 import { usePointsBalanceStore } from "@/stores/pointsBalance";
 
 const emit = defineEmits<{ (e: "join"): void }>();
 
+const route = useRoute();
 const { isAuthenticated, user } = useAuth();
 const pointsStore = usePointsBalanceStore();
 
-onMounted(() => pointsStore.updateBalanceFromApi());
+watch(
+  [isAuthenticated, () => route.path],
+  () => pointsStore.updateBalanceFromApi(),
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -16,12 +22,18 @@ onMounted(() => pointsStore.updateBalanceFromApi());
     <div class="inner">
       <router-link to="/" class="logo">カリフオークション</router-link>
       <nav v-if="!isAuthenticated" aria-label="メニュー">
+        <router-link to="/search" class="link wide-only"
+          >すべてのカテゴリ</router-link
+        >
         <router-link to="/signin" class="link">ログイン</router-link>
         <button type="button" class="pill" @click="emit('join')">
           新規登録
         </button>
       </nav>
       <nav v-else aria-label="メニュー">
+        <router-link to="/search" class="link wide-only"
+          >すべてのカテゴリ</router-link
+        >
         <span v-if="pointsStore.balance != null" class="points"
           ><span class="rest">残り</span>
           <strong>{{ pointsStore.balance.toLocaleString() }}</strong>
@@ -77,11 +89,17 @@ nav {
   font-weight: 700;
 }
 .pill:hover {
-  background: #2a4d46;
+  background: var(--ink-hover);
 }
 .points strong {
   font-size: 20px;
   font-weight: 900;
+}
+/* せまい画面ではフッターから開く */
+@media (max-width: 899px) {
+  .wide-only {
+    display: none;
+  }
 }
 @media (max-width: 699px) {
   .inner {

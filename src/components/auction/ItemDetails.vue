@@ -68,7 +68,7 @@ dl div {
   justify-content: space-between;
   gap: 0 16px;
   padding: 11px 4px;
-  border-bottom: 1px solid #b9cbc4;
+  border-bottom: 1px solid var(--line);
 }
 dd {
   margin: 0;

@@ -52,10 +52,10 @@ ul {
   list-style: none;
 }
 li {
-  border-bottom: 1px solid #b9cbc4;
+  border-bottom: 1px solid var(--line);
 }
 li.mine {
-  background: #fcefc9;
+  background: var(--gold-pale);
 }
 .empty {
   padding: 16px 0;

@@ -89,10 +89,10 @@ li {
   gap: 14px;
   min-height: 52px;
   padding: 0 10px 0 4px;
-  border-bottom: 1px solid #b9cbc4;
+  border-bottom: 1px solid var(--line);
 }
 li.mine {
-  background: #fcefc9;
+  background: var(--gold-pale);
 }
 strong {
   flex: 1;

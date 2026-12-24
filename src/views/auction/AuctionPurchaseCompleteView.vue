@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { useRoute, useRouter } from "vue-router";
+import { useRouter } from "vue-router";
+import SmokeScene from "@/components/lamp/SmokeScene.vue";
 import { Button } from "@/components/ui/button";
+import { carrierLabel, timeSlotLabel } from "@/constants/delivery";
 import { ref, onMounted } from "vue";
 import { getPurchaseStatus } from "@/api/purchases";
 
-const route = useRoute();
+const props = defineProps<{ id: string }>();
+
 const router = useRouter();
-const auctionId = Number(route.params.id);
+const auctionId = Number(props.id);
 const loading = ref(true);
 const status = ref<any | null>(null);
 const error = ref<string | null>(null);
@@ -23,41 +26,39 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="max-w-xl mx-auto p-8 space-y-6 text-center">
-    <div v-if="loading" class="space-y-4">
-      <div class="h-8 w-48 mx-auto bg-muted/40 rounded animate-pulse" />
-      <div class="h-24 bg-muted/30 rounded animate-pulse" />
-    </div>
+  <SmokeScene title="購入が完了しました">
+    <p v-if="loading" class="message">読み込み中…</p>
     <template v-else>
-      <h1 class="text-2xl font-semibold tracking-tight">購入が完了しました</h1>
-      <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
-      <div
-        v-else
-        class="bg-card/60 border rounded-lg p-5 text-sm text-left space-y-2"
-      >
-        <p>
-          <span class="text-muted-foreground/70">オークションID:</span>
-          {{ auctionId }}
-        </p>
-        <p>
-          <span class="text-muted-foreground/70">お届け日:</span>
-          {{ status?.deliveryDate }}
-        </p>
-        <p>
-          <span class="text-muted-foreground/70">時間帯:</span>
-          {{ status?.deliveryTimeSlot }}
-        </p>
-        <p>
-          <span class="text-muted-foreground/70">配送業者:</span>
-          {{ status?.shippingCarrier }}
-        </p>
-        <p>
-          <span class="text-muted-foreground/70">住所:</span>
-          {{ status?.prefecture }} {{ status?.city }}
-          {{ status?.addressLine1 }} {{ status?.addressLine2 }}
-        </p>
-      </div>
-      <div class="flex justify-center gap-3 pt-2">
+      <p v-if="error" class="message failed" role="alert">{{ error }}</p>
+      <dl v-else class="lamp-rows">
+        <div>
+          <dt>オークションID</dt>
+          <dd>{{ auctionId }}</dd>
+        </div>
+        <div>
+          <dt>お届け日</dt>
+          <dd>{{ status?.deliveryDate }}</dd>
+        </div>
+        <div>
+          <dt>時間帯</dt>
+          <dd>{{ timeSlotLabel(status?.deliveryTimeSlot) }}</dd>
+        </div>
+        <div>
+          <dt>配送業者</dt>
+          <dd>{{ carrierLabel(status?.shippingCarrier) }}</dd>
+        </div>
+        <div>
+          <dt>住所</dt>
+          <dd>
+            {{ status?.prefecture }} {{ status?.city }}
+            {{ status?.addressLine1 }} {{ status?.addressLine2 }}
+          </dd>
+        </div>
+      </dl>
+      <div class="actions">
+        <Button @click="() => router.replace({ name: 'mypage-won' })"
+          >落札履歴へ</Button
+        >
         <Button
           variant="secondary"
           @click="
@@ -69,10 +70,26 @@ onMounted(async () => {
           "
           >商品へ戻る</Button
         >
-        <Button @click="() => router.replace({ name: 'mypage-won' })"
-          >落札履歴へ</Button
-        >
       </div>
     </template>
-  </div>
+  </SmokeScene>
 </template>
+
+<style scoped>
+.lamp-rows {
+  --rows-line: #8fbfae;
+}
+.message {
+  margin: 0;
+  font-weight: 700;
+}
+.failed {
+  color: var(--hot);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+</style>

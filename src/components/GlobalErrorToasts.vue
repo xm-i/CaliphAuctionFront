@@ -31,12 +31,12 @@ function close(id: number) {
       <div
         v-for="n in errors"
         :key="n.id"
-        class="w-full max-w-md rounded-lg border border-destructive/30 bg-destructive/90 text-destructive-foreground shadow-lg backdrop-blur-sm overflow-hidden pointer-events-auto"
+        class="w-full max-w-md overflow-hidden rounded-[22px] bg-destructive text-destructive-foreground pointer-events-auto"
         role="alert"
         :aria-live="'assertive'"
       >
-        <div class="flex items-start gap-3 p-3">
-          <div class="pt-0.5">
+        <div class="flex items-center gap-3 py-2 pl-5 pr-2">
+          <div class="flex-none">
             <svg
               class="w-5 h-5"
               fill="none"
@@ -51,16 +51,16 @@ function close(id: number) {
               />
             </svg>
           </div>
-          <div class="flex-1 text-sm leading-relaxed whitespace-pre-line">
+          <div class="flex-1 font-bold leading-relaxed whitespace-pre-line">
             {{ n.message }}
           </div>
           <button
             @click="close(n.id)"
-            class="text-destructive-foreground/80 hover:text-destructive-foreground transition"
+            class="grid size-11 flex-none place-items-center rounded-full hover:bg-white/15"
             aria-label="閉じる"
           >
             <svg
-              class="w-4 h-4"
+              class="w-5 h-5"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -73,9 +73,9 @@ function close(id: number) {
             </svg>
           </button>
         </div>
-        <div class="h-0.5 w-full bg-destructive/40">
+        <div class="h-1 w-full">
           <div
-            class="h-full bg-destructive-foreground/70 animate-[shrink_8s_linear_forwards] origin-left"
+            class="h-full bg-[var(--gold)] animate-[shrink_8s_linear_forwards] origin-left"
           ></div>
         </div>
       </div>

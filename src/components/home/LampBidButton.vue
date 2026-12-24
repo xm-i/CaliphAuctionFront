@@ -47,18 +47,17 @@ const label = computed(
   <button
     v-else
     type="button"
-    class="bid"
     :disabled="state === 'loading' || state === 'placing'"
     :aria-label="label"
     :title="label"
     @click="place"
   >
-    入札
+    <slot :next-amount="nextAmount">入札</slot>
   </button>
 </template>
 
 <style scoped>
-.bid {
+button {
   align-self: flex-start;
   min-height: 44px;
   padding: 4px var(--bid-pad, 20px);
@@ -69,10 +68,10 @@ const label = computed(
   font-weight: 700;
   white-space: nowrap;
 }
-.bid:hover {
-  background: #2a4d46;
+button:hover {
+  background: var(--ink-hover);
 }
-.bid:disabled {
+button:disabled {
   opacity: 0.45;
 }
 .note {

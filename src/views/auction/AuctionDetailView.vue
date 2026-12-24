@@ -6,8 +6,8 @@ import BidHistory from "@/components/auction/BidHistory.vue";
 import ItemDetails from "@/components/auction/ItemDetails.vue";
 import ItemScene from "@/components/auction/ItemScene.vue";
 import BidBand from "@/components/lamp/BidBand.vue";
-import LampLayout from "@/components/lamp/LampLayout.vue";
 import { genieLine, type GenieLine } from "@/components/lamp/genie";
+import { useJoin } from "@/components/lamp/join";
 import { useAuctionDetail } from "@/composables/useAuctionDetail";
 import { useAuth } from "@/composables/useAuth";
 import { useHeader } from "@/composables/useHeader";
@@ -22,6 +22,7 @@ const IN_LAMP_MS = 3_000;
 const props = defineProps<{ id: string }>();
 
 const { user } = useAuth();
+const join = useJoin();
 const isWide = useMediaQuery("(min-width: 1000px)");
 const now = useServerNow();
 
@@ -116,77 +117,75 @@ const savingsPercent = computed(() => {
 </script>
 
 <template>
-  <LampLayout v-slot="{ join }">
-    <ItemScene
+  <ItemScene
+    :item="item"
+    :seconds="item?.status === AuctionStatus.Preparing ? null : seconds"
+    :ended="ended"
+    :in-lamp="inLamp"
+    :genie="genie"
+    :wide="isWide"
+  />
+  <template v-if="item">
+    <BidBand
       :item="item"
-      :seconds="item?.status === AuctionStatus.Preparing ? null : seconds"
-      :ended="ended"
-      :in-lamp="inLamp"
-      :genie="genie"
-      :wide="isWide"
-    />
-    <template v-if="item">
-      <BidBand
-        :item="item"
-        :checking="(seconds ?? 0) < 0"
-        :is-highest="isHighest"
-        flash
-        class="item-band"
-        @join="join"
-        @placed="refresh"
-        @refresh="refresh"
-      >
-        <template #what>
-          <span class="caption">{{ ended ? "落札者" : "最高入札者" }}</span>
-          <span v-if="item.currentHighestBidUserName" class="name">{{
-            isHighest ? "あなた" : `${item.currentHighestBidUserName} さん`
-          }}</span>
-          <span v-else class="name">{{
-            ended ? "いませんでした" : "まだいません"
-          }}</span>
-        </template>
-        <template #caption>
-          <template v-if="savingsPercent > 0"
-            >元値{{ item.originalPrice.toLocaleString() }}円から{{
-              savingsPercent
-            }}%OFF</template
-          >
-          <template v-else>{{ ended ? "落札価格" : "いまの価格" }}</template>
-        </template>
-        <template #won>
-          <router-link
-            :to="{ name: 'auction-purchase', params: { id: item.id } }"
-            class="action gold"
-            >購入手続きへ進む</router-link
-          >
-        </template>
-      </BidBand>
-      <section class="item-body">
-        <div class="item-body-inner">
-          <ItemDetails class="item-details" :item="item" />
-          <BidHistory
-            class="item-history"
-            :bids="item.bidHistories"
-            :count="item.bidCount"
-            :now="now"
-          />
-        </div>
-      </section>
-    </template>
-    <div v-else class="lamp-status">
-      <template v-if="loading">読み込み中…</template>
-      <template v-else-if="error === 'missing'"
-        >商品が見つかりませんでした<router-link to="/search"
-          >開催中の商品を見る</router-link
-        ></template
-      >
-      <template v-else
-        >取得に失敗しました<button type="button" @click="load">
-          もう一度読み込む
-        </button></template
-      >
-    </div>
-  </LampLayout>
+      :checking="(seconds ?? 0) < 0"
+      :is-highest="isHighest"
+      flash
+      class="item-band"
+      @join="join"
+      @placed="refresh"
+      @refresh="refresh"
+    >
+      <template #what>
+        <span class="caption">{{ ended ? "落札者" : "最高入札者" }}</span>
+        <span v-if="item.currentHighestBidUserName" class="name">{{
+          isHighest ? "あなた" : `${item.currentHighestBidUserName} さん`
+        }}</span>
+        <span v-else class="name">{{
+          ended ? "いませんでした" : "まだいません"
+        }}</span>
+      </template>
+      <template #caption>
+        <template v-if="savingsPercent > 0"
+          >元値{{ item.originalPrice.toLocaleString() }}円から{{
+            savingsPercent
+          }}%OFF</template
+        >
+        <template v-else>{{ ended ? "落札価格" : "いまの価格" }}</template>
+      </template>
+      <template #won>
+        <router-link
+          :to="{ name: 'auction-purchase', params: { id: item.id } }"
+          class="action gold"
+          >購入手続きへ進む</router-link
+        >
+      </template>
+    </BidBand>
+    <section class="item-body">
+      <div class="item-body-inner">
+        <ItemDetails class="item-details" :item="item" />
+        <BidHistory
+          class="item-history"
+          :bids="item.bidHistories"
+          :count="item.bidCount"
+          :now="now"
+        />
+      </div>
+    </section>
+  </template>
+  <div v-else class="lamp-status">
+    <template v-if="loading">読み込み中…</template>
+    <template v-else-if="error === 'missing'"
+      >商品が見つかりませんでした<router-link to="/search"
+        >開催中の商品を見る</router-link
+      ></template
+    >
+    <template v-else
+      >取得に失敗しました<button type="button" @click="load">
+        もう一度読み込む
+      </button></template
+    >
+  </div>
 </template>
 
 <style scoped>

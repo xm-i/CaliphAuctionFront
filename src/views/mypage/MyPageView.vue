@@ -2,8 +2,19 @@
 import { ref, onBeforeUnmount, onMounted, computed } from "vue";
 import { useRouter } from "vue-router";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import BusyOverlay from "@/components/lamp/BusyOverlay.vue";
+import PageHead from "@/components/lamp/PageHead.vue";
 import { useAuth } from "@/composables/useAuth";
 import {
   getMeSummary,
@@ -14,16 +25,18 @@ import {
 import type { SearchItemDto } from "@/api/auction";
 import AuctionItemRealtimeGrid from "@/components/AuctionItemRealtimeGrid.vue";
 import WonItemMiniCard from "@/components/WonItemMiniCard.vue";
+import { shortDateTime } from "@/lib/timeText";
 import { usePointsBalanceStore } from "@/stores/pointsBalance";
 
 // Stores & Auth
-const { user, ensureUserLoaded } = useAuth();
+const { user, ensureUserLoaded, logout } = useAuth();
 const pointsBalanceStore = usePointsBalanceStore();
 
 // State
 const news = ref<NotificationDto[]>([]);
 const totalSpent = ref<number>(0);
 const points = ref<number>(0);
+const summaryLoaded = ref(false);
 const loadingSummary = ref<boolean>(false);
 const loadingNotifications = ref<boolean>(false);
 const errorSummary = ref<string | null>(null);
@@ -40,7 +53,7 @@ const spendingProgress = computed(() => {
   return Math.min(totalSpent.value / spendingGoal, 1);
 });
 const spendingProgressPercent = computed(() =>
-  Math.round(spendingProgress.value * 100)
+  Math.round(spendingProgress.value * 100),
 );
 
 // Notifications helpers
@@ -69,6 +82,7 @@ const fetchSummary = async () => {
     points.value = data.pointBalance;
     totalSpent.value = data.totalSpentAmount;
     pointsBalanceStore.setBalance(data.pointBalance);
+    summaryLoaded.value = true;
   } catch (e) {
     errorSummary.value = "サマリー取得に失敗しました";
   } finally {
@@ -148,309 +162,343 @@ const openChargeWindow = () => {
   }
 };
 
-const shortUser = () => {
-  if (!user?.value) {
-    return;
-  }
-  return user.value.username;
-};
-
-const formatDateTime = (d: string | Date) => {
-  const date = typeof d === "string" ? new Date(d) : d;
-  return date.toLocaleString("ja-JP", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-};
+function onLogout() {
+  logout();
+  router.push({ name: "home" });
+}
 </script>
+
 <template>
-  <div
+  <BusyOverlay
     v-if="overlayActive"
-    class="fixed inset-0 z-[999] bg-background/70 dark:bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center gap-4 select-none"
+    title="ポイント購入ウィンドウを操作してください"
   >
-    <div
-      class="text-sm font-medium text-foreground/90 px-4 py-2 rounded-md bg-card/80 border shadow-sm"
-    >
-      ポイント購入ウィンドウを操作してください
-    </div>
-    <div class="text-xs text-muted-foreground">
-      閉じると自動で操作可能になります…
-    </div>
-  </div>
-  <section class="container lg:w-[90%] space-y-10 py-6">
-    <!-- Header / User Summary -->
-    <div class="flex flex-col md:flex-row md:items-end gap-4 justify-between">
-      <div class="space-y-1">
-        <h1 class="text-3xl font-bold tracking-tight flex items-center gap-3">
-          マイページ
-          <span class="text-base font-medium text-muted-foreground"
-            >{{ shortUser() }} さん</span
-          >
-        </h1>
-        <p class="text-sm text-muted-foreground">
-          アカウントの状態とアクティビティを確認できます。
-        </p>
-      </div>
-      <div class="flex gap-2">
-        <Button
-          variant="secondary"
-          size="sm"
-          @click="refreshAll"
-          :disabled="loadingSummary || loadingNotifications"
-          >再読み込み</Button
+    閉じると自動で操作可能になります…
+  </BusyOverlay>
+  <PageHead title="マイページ">
+    <template #beside>
+      <p v-if="user" class="user">{{ user.username }} さん</p>
+    </template>
+    <p>アカウントの状態とアクティビティを確認できます。</p>
+    <nav class="links" aria-label="マイページのメニュー">
+      <router-link :to="{ name: 'mypage-bidding' }" class="lamp-link"
+        >入札中一覧</router-link
+      >
+      <router-link :to="{ name: 'mypage-won' }" class="lamp-link"
+        >落札一覧</router-link
+      >
+      <router-link :to="{ name: 'search' }" class="lamp-link"
+        >商品検索</router-link
+      >
+      <AlertDialog>
+        <AlertDialogTrigger class="lamp-link">ログアウト</AlertDialogTrigger>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>ログアウト確認</AlertDialogTitle>
+            <AlertDialogDescription>
+              ログアウトしますが、よろしいですか。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>キャンセル</AlertDialogCancel>
+            <AlertDialogAction @click="onLogout">ログアウト</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </nav>
+  </PageHead>
+
+  <section class="summary" aria-label="ポイントと利用状況">
+    <div class="lamp-inner summary-inner">
+      <div class="figure">
+        <span>所持ポイント</span>
+        <span class="number"
+          >{{ summaryLoaded ? points.toLocaleString() : "－"
+          }}<span class="unit">ポイント</span></span
         >
-        <Button size="sm" @click="openChargeWindow">ポイント購入</Button>
       </div>
+      <div class="figure">
+        <span>利用金額合計</span>
+        <span class="number"
+          >{{ summaryLoaded ? totalSpent.toLocaleString() : "－"
+          }}<span class="unit">円</span></span
+        >
+        <div class="goal">
+          <span>次の特典まで</span>
+          <span class="bar"
+            ><span :style="{ width: spendingProgressPercent + '%' }"></span
+          ></span>
+          <span>{{ spendingProgressPercent }}%</span>
+        </div>
+      </div>
+      <Button size="lg" class="charge" @click="openChargeWindow"
+        >ポイント購入</Button
+      >
+      <p v-if="errorSummary" class="summary-error" role="alert">
+        {{ errorSummary }}
+      </p>
     </div>
+  </section>
 
-    <!-- Top Grid -->
-    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 items-stretch">
-      <!-- Points & Spent Card + Quick Actions -->
-      <div class="flex flex-col gap-6">
-        <Card class="relative overflow-hidden">
-          <div
-            class="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/15 via-transparent to-fuchsia-400/10"
-          ></div>
-          <CardHeader class="pb-2 relative z-10">
-            <CardTitle class="text-lg">ポイント & 利用状況</CardTitle>
-          </CardHeader>
-          <CardContent class="space-y-6 relative z-10">
-            <div class="grid grid-cols-2 gap-4">
-              <div class="flex flex-col gap-1">
-                <span class="text-xs text-muted-foreground">所持ポイント</span>
-                <span
-                  class="text-2xl font-semibold tabular-nums"
-                  v-if="!loadingSummary"
-                  >{{ points.toLocaleString()
-                  }}<span class="text-sm ml-1">pt</span></span
-                >
-                <span
-                  v-else
-                  class="h-7 w-24 rounded bg-muted animate-pulse"
-                ></span>
-              </div>
-              <div class="flex flex-col gap-1">
-                <span class="text-xs text-muted-foreground">利用金額合計</span>
-                <span
-                  class="text-2xl font-semibold tabular-nums"
-                  v-if="!loadingSummary"
-                  >¥{{ totalSpent.toLocaleString() }}</span
-                >
-                <span
-                  v-else
-                  class="h-7 w-28 rounded bg-muted animate-pulse"
-                ></span>
-              </div>
-            </div>
-            <div class="flex gap-2">
-              <Button size="sm" class="flex-1" @click="openChargeWindow"
-                >チャージ</Button
-              >
-            </div>
-            <div class="space-y-2">
-              <div
-                class="flex justify-between text-[11px] text-muted-foreground"
-              >
-                <span>次の特典まで</span>
-                <span>{{ spendingProgressPercent }}%</span>
-              </div>
-              <div class="h-2 rounded bg-muted/60 overflow-hidden">
-                <div
-                  class="h-full bg-primary/70 transition-all duration-500"
-                  :style="{ width: spendingProgressPercent + '%' }"
-                ></div>
-              </div>
-            </div>
-            <p v-if="errorSummary" class="text-xs text-red-500">
-              {{ errorSummary }}
-            </p>
-          </CardContent>
-        </Card>
-
-        <!-- Quick Actions -->
-        <Card class="border-dashed">
-          <CardHeader class="pb-2">
-            <CardTitle class="text-sm font-medium tracking-wide"
-              >クイック操作</CardTitle
-            >
-          </CardHeader>
-          <CardContent class="pt-0">
-            <div class="grid grid-cols-2 gap-3 text-xs">
-              <Button
-                size="sm"
-                variant="secondary"
-                @click="openChargeWindow"
-                class="justify-center"
-                >ポイント購入</Button
-              >
-              <router-link
-                :to="{ name: 'mypage-bidding' }"
-                class="inline-flex items-center justify-center rounded-md border bg-background hover:bg-muted transition px-2 py-2"
-                >入札中一覧</router-link
-              >
-              <router-link
-                :to="{ name: 'mypage-won' }"
-                class="inline-flex items-center justify-center rounded-md border bg-background hover:bg-muted transition px-2 py-2"
-                >落札一覧</router-link
-              >
-              <router-link
-                :to="{ name: 'search' }"
-                class="inline-flex items-center justify-center rounded-md border bg-background hover:bg-muted transition px-2 py-2"
-                >商品検索</router-link
-              >
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <!-- Notifications Card -->
-      <Card class="xl:col-span-2 flex flex-col max-h-[430px]">
-        <CardHeader class="pb-3 flex flex-row items-center justify-between">
-          <CardTitle class="text-lg flex items-center gap-2"
-            >新着情報
-            <span
-              v-if="unreadCount"
-              class="text-xs font-normal px-2 py-0.5 rounded-full bg-primary/15 text-primary"
-            >
-              {{ unreadCount }}</span
-            ></CardTitle
+  <section class="lamp-section">
+    <div class="lamp-inner columns">
+      <div class="news">
+        <div class="head">
+          <h2 class="lamp-h2">
+            新着情報<span v-if="unreadCount" class="unread">{{
+              unreadCount
+            }}</span>
+          </h2>
+          <button
+            type="button"
+            class="lamp-link"
+            :disabled="loadingSummary || loadingNotifications"
+            @click="refreshAll"
           >
-          <div class="flex gap-2 items-center">
-            <span
-              v-if="loadingNotifications"
-              class="text-xs text-muted-foreground"
-              >更新中…</span
-            >
-          </div>
-        </CardHeader>
-        <CardContent class="pt-0 flex-1 min-h-0 flex flex-col">
-          <div v-if="errorNotifications" class="text-sm text-red-500 py-2">
-            {{ errorNotifications }}
-          </div>
-          <div v-else class="flex-1 min-h-0">
-            <ul class="space-y-2 overflow-y-auto pr-1 h-full">
-              <li
-                v-if="!loadingNotifications && !news.length"
-                class="text-sm text-muted-foreground py-1"
-              >
-                新着情報はありません。
-              </li>
-              <li
-                v-for="n in news"
-                :key="n.id"
-                class="group rounded border px-3 py-2 bg-background/60 hover:bg-background/80 transition relative"
-                :class="
-                  n.isRead ? 'border-border/50' : 'border-primary/40 shadow-sm'
-                "
-              >
-                <div class="flex items-start justify-between gap-3">
-                  <span
-                    :class="[
-                      'text-[13px] leading-4',
-                      n.isRead ? 'opacity-60' : 'font-medium',
-                    ]"
-                    >{{ n.title }}</span
-                  >
-                  <span
-                    class="text-muted-foreground text-[11px] whitespace-nowrap leading-4"
-                    >{{ formatDateTime(n.createdAt) }}</span
-                  >
-                </div>
-                <p
-                  class="text-[11px] leading-snug text-muted-foreground mt-1 whitespace-pre-line"
-                >
-                  {{ n.message }}
-                </p>
-                <span
-                  v-if="!n.isRead"
-                  class="absolute -left-1.5 top-2 h-2 w-2 rounded-full bg-primary animate-pulse"
-                ></span>
-              </li>
-              <li v-if="loadingNotifications" class="space-y-2">
-                <div class="h-10 rounded bg-muted/60 animate-pulse"></div>
-                <div class="h-10 rounded bg-muted/60 animate-pulse"></div>
-                <div class="h-10 rounded bg-muted/60 animate-pulse"></div>
-              </li>
-            </ul>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+            {{ loadingNotifications ? "更新中…" : "再読み込み" }}
+          </button>
+        </div>
+        <p v-if="errorNotifications" class="message failed" role="alert">
+          {{ errorNotifications }}
+        </p>
+        <ul v-else>
+          <li v-for="n in news" :key="n.id" :class="{ new: !n.isRead }">
+            <div class="news-title">
+              <strong>{{ n.title }}</strong>
+              <time :datetime="new Date(n.createdAt).toISOString()">{{
+                shortDateTime(new Date(n.createdAt))
+              }}</time>
+            </div>
+            <p>{{ n.message }}</p>
+          </li>
+          <li v-if="!news.length" class="message">
+            {{
+              loadingNotifications ? "読み込み中…" : "新着情報はありません。"
+            }}
+          </li>
+        </ul>
+      </div>
 
-    <!-- Divider -->
-    <Separator />
-
-    <div class="flex flex-col gap-14">
-      <!-- Won Items -->
-      <div class="space-y-4">
-        <div class="flex justify-between items-center">
-          <h2 class="font-semibold flex items-center gap-2">
-            落札商品
-            <span
-              v-if="wonItems.length"
-              class="text-xs text-muted-foreground font-normal"
+      <div class="won">
+        <div class="head">
+          <h2 class="lamp-h2">
+            落札商品<span v-if="wonItems.length" class="count"
               >{{ wonItems.length }}件</span
             >
           </h2>
-          <div class="flex items-center gap-2">
-            <router-link
-              :to="{ name: 'mypage-won' }"
-              class="text-xs text-primary hover:underline"
-              >もっと見る</router-link
-            >
-          </div>
-        </div>
-        <div class="relative">
-          <div
-            v-if="loadingWon"
-            class="absolute inset-0 flex items-center justify-center bg-background/60 backdrop-blur-sm rounded-lg z-10"
-          >
-            <div class="flex items-center gap-2 text-xs text-muted-foreground">
-              <span
-                class="w-3 h-3 rounded-full bg-primary/40 animate-ping"
-              ></span
-              >読み込み中…
-            </div>
-          </div>
-          <div
-            class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5"
-          >
-            <WonItemMiniCard v-for="w in wonItems" :key="w.id" :item="w" />
-            <div
-              v-if="!loadingWon && !wonItems.length && !itemsError"
-              class="col-span-full text-sm text-muted-foreground py-4 text-center"
-            >
-              落札商品はまだありません。
-            </div>
-            <div
-              v-if="itemsError"
-              class="col-span-full text-sm text-red-500 py-4 text-center"
-            >
-              {{ itemsError }}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Bidding Items -->
-      <div class="space-y-4">
-        <div class="flex justify-between items-center">
-          <h2 class="font-semibold">入札中</h2>
-          <router-link
-            :to="{ name: 'mypage-bidding' }"
-            class="text-xs text-primary hover:underline"
+          <router-link :to="{ name: 'mypage-won' }" class="lamp-link"
             >もっと見る</router-link
           >
         </div>
-        <div class="rounded-lg p-3">
-          <AuctionItemRealtimeGrid
-            :fetch-fn="fetchBiddingItems"
-            :empty-message="'現在入札中の商品はありません。'"
-          />
-        </div>
+        <p v-if="itemsError" class="message failed" role="alert">
+          {{ itemsError }}
+        </p>
+        <ul v-else>
+          <WonItemMiniCard v-for="w in wonItems" :key="w.id" :item="w" />
+          <li v-if="!wonItems.length" class="message">
+            {{ loadingWon ? "読み込み中…" : "落札商品はまだありません。" }}
+          </li>
+        </ul>
       </div>
     </div>
   </section>
+
+  <section class="lamp-section mint">
+    <div class="lamp-inner">
+      <AuctionItemRealtimeGrid
+        :fetch-fn="fetchBiddingItems"
+        empty-message="現在入札中の商品はありません。"
+      >
+        <div class="bidding-head">
+          <h2 class="lamp-h2">入札中</h2>
+          <router-link :to="{ name: 'mypage-bidding' }" class="lamp-link"
+            >もっと見る</router-link
+          >
+        </div>
+      </AuctionItemRealtimeGrid>
+    </div>
+  </section>
 </template>
+
+<style scoped>
+.user {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin-top: 6px;
+}
+
+.summary {
+  padding: 30px clamp(16px, 2.4vw, 32px) 34px;
+  background: var(--ink);
+  color: #fff;
+  --focus: #fff;
+}
+.summary-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px 44px;
+}
+.figure {
+  flex: 1 1 300px;
+  display: flex;
+  flex-direction: column;
+  font-size: 15px;
+}
+.number {
+  font-size: 52px;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+.unit {
+  margin-left: 2px;
+  font-size: 22px;
+  letter-spacing: 0;
+}
+.goal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  font-weight: 700;
+}
+.bar {
+  flex: 1;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #3b5a53;
+}
+.bar span {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--gold);
+  transition: width 0.5s;
+}
+.charge {
+  flex: 1 1 320px;
+  align-self: center;
+  min-height: 80px;
+  border-radius: 40px;
+  font-size: 24px;
+}
+.summary-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 44px 72px;
+}
+.news,
+.won {
+  flex: 1 1 440px;
+  min-width: 0;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+.head .lamp-h2,
+.bidding-head .lamp-h2 {
+  margin: 0;
+}
+.unread {
+  display: inline-block;
+  min-width: 28px;
+  margin-left: 10px;
+  padding: 0 8px;
+  border-radius: 14px;
+  background: var(--hot);
+  color: #fff;
+  font-size: 16px;
+  line-height: 28px;
+  text-align: center;
+  vertical-align: 3px;
+}
+.count {
+  margin-left: 14px;
+  font-size: 16px;
+  font-weight: 700;
+}
+ul {
+  margin: 0;
+  padding: 0;
+  border-top: 2px solid var(--ink);
+  list-style: none;
+}
+.news li {
+  padding: 14px 10px 14px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.news li.new {
+  background: var(--gold-pale);
+}
+.news-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.news-title strong {
+  font-weight: 900;
+}
+time {
+  flex: none;
+  font-size: 14px;
+}
+.news li p {
+  margin: 2px 0 0;
+  font-size: 15px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.message {
+  margin: 0;
+  padding: 18px 4px;
+  font-weight: 700;
+}
+.failed {
+  color: var(--hot);
+}
+.bidding-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 24px;
+}
+@media (max-width: 699px) {
+  .summary {
+    padding-block: 20px 24px;
+  }
+  .figure,
+  .charge,
+  .news,
+  .won {
+    flex: 1 1 100%;
+  }
+  .number {
+    font-size: 44px;
+  }
+  .charge {
+    min-height: 68px;
+    font-size: 22px;
+  }
+}
+</style>

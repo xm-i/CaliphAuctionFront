@@ -1,14 +1,16 @@
+import bow from "@/assets/home/genie-bow.webp";
 import normal from "@/assets/home/genie-normal.webp";
 import pray from "@/assets/home/genie-pray.webp";
 import smiling from "@/assets/home/genie-smiling.webp";
 
-type GenieMood = "smiling" | "normal" | "pray";
+export type GenieMood = "smiling" | "normal" | "pray" | "bow";
 
 /** マスコット画像の余白を切り落としたもの */
 export const GENIE_IMAGES: Record<GenieMood, string> = {
   smiling,
   normal,
   pray,
+  bow,
 };
 
 export type GenieSituation = {

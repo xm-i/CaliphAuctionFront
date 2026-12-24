@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SmokeScene from "@/components/lamp/SmokeScene.vue";
 import Button from "@/components/ui/button/Button.vue";
 import { onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
@@ -22,18 +23,21 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="max-w-xl mx-auto p-6 space-y-6 text-center">
-    <h1 class="text-2xl font-semibold">登録が完了しました</h1>
-    <p class="text-muted-foreground">
-      ログイン画面に遷移してログインしてください。
-    </p>
-    <p class="text-sm text-muted-foreground">
-      {{ countdown }} 秒後に自動で遷移します。
-    </p>
-    <div class="pt-4">
-      <Button as-child>
-        <router-link :to="{ name: 'signin' }">ログインへ</router-link>
-      </Button>
-    </div>
-  </div>
+  <SmokeScene title="登録が完了しました">
+    <p class="next">ログイン画面に遷移してログインしてください。</p>
+    <p>{{ countdown }} 秒後に自動で遷移します。</p>
+    <Button as-child size="lg" class="mt-6">
+      <router-link :to="{ name: 'signin' }">ログインへ</router-link>
+    </Button>
+  </SmokeScene>
 </template>
+
+<style scoped>
+p {
+  margin: 0;
+}
+.next {
+  font-size: 20px;
+  font-weight: 700;
+}
+</style>

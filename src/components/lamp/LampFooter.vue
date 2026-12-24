@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const links = [
+  { to: "/search", label: "すべてのカテゴリ" },
   { to: "/about/what-is", label: "カリフオークションとは" },
   { to: "/about/company", label: "会社概要" },
   { to: "/about/careers", label: "採用情報" },
@@ -21,9 +22,20 @@ const links = [
           l.label
         }}</router-link>
       </nav>
-      <a href="https://github.com/xm-i" target="_blank" rel="noopener"
-        >&copy; 2025 nakamori</a
-      >
+      <div class="maker">
+        <a href="https://github.com/xm-i" target="_blank" rel="noopener"
+          >&copy; 2025 nakamori</a
+        >
+        <a href="https://www.xm-i.net/" target="_blank" rel="noopener"
+          >他製品（xm-i.net）</a
+        >
+        <a
+          href="https://github.com/xm-i/CaliphAuctionFront"
+          target="_blank"
+          rel="noopener"
+          >GitHub</a
+        >
+      </div>
     </div>
   </footer>
 </template>
@@ -40,10 +52,13 @@ footer {
   max-width: 1296px;
   margin: 0 auto;
 }
-nav {
+nav,
+.maker {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 24px;
+  gap: 0 18px;
+}
+nav {
   margin-bottom: 8px;
 }
 a {

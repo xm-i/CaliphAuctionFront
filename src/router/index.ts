@@ -7,8 +7,6 @@ const routes: Array<RouteRecordRaw> = [
     path: "/",
     name: "home",
     component: HomeView,
-    // 専用のヘッダーとフッターを持つ
-    meta: { blankLayout: true },
   },
   {
     path: "/signin",
@@ -151,6 +149,7 @@ const routes: Array<RouteRecordRaw> = [
   },
   {
     path: "/mypage/charge",
+    // blankLayout: サイトのヘッダーとフッターを出さない（別ウィンドウでも開くため）
     name: "mypage-charge",
     meta: { requiresAuth: true, blankLayout: true, title: "ポイントチャージ" },
     component: () =>
@@ -175,7 +174,7 @@ const routes: Array<RouteRecordRaw> = [
         /* webpackChunkName: "auction-detail" */ "../views/auction/AuctionDetailView.vue"
       ),
     props: true,
-    meta: { title: "オークション詳細", blankLayout: true },
+    meta: { title: "オークション詳細" },
   },
   {
     path: "/auction/:id/purchase",
