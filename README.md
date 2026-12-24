@@ -100,7 +100,7 @@ Pinia ストア (src/stores/)
     └─ pointsPurchase.ts (ポイントチャージ状態)
     ↓
 UI コンポーネント (src/components/)
-    ├─ ドメイン固有 (AuctionItemCard.vue, PlaceBidButton.vue 等)
+    ├─ ドメイン固有 (AuctionItemCard.vue, LampBidButton.vue 等)
     └─ 汎用 UI (src/components/ui/)
 ```
 
@@ -155,8 +155,8 @@ src/
     **/                # 機能別サブコンポーネント
     AuctionItemCard.vue        # オークション商品カード
     AuctionItemRealtimeGrid.vue # リアルタイムグリッド
-    PlaceBidButton.vue         # 入札ボタン (状態遷移)
-    CountdownTimer.vue         # 残り時間カウントダウン
+    home/LampBidButton.vue     # 入札ボタン (状態遷移)
+    lamp/LampCountdown.vue     # 残り時間カウントダウン
     ConnectionStatusOverlay.vue # 接続状態インジケータ
 
   composables/         # Vue 3 Composition 再利用ロジック
@@ -174,7 +174,7 @@ src/
 
   constants/           # 定数定義
     prefectures.ts     # 都道府県リスト
-    mascotImages.ts    # マスコット画像マッピング
+    delivery.ts        # 配送の時間帯と業者
 
   router/
     index.ts           # Vue Router 設定 (ルート定義)
