@@ -8,6 +8,9 @@ import {
   purchasePoints,
   type DepositResponse,
 } from "@/api/points";
+import { Check } from "lucide-vue-next";
+import BusyOverlay from "@/components/lamp/BusyOverlay.vue";
+import PageHead from "@/components/lamp/PageHead.vue";
 import PaymentMethodModal from "@/components/payment/PaymentMethodModal.vue";
 import { usePointsPurchaseStore } from "@/stores/pointsPurchase";
 import { usePointsBalanceStore } from "@/stores/pointsBalance";
@@ -58,8 +61,12 @@ const store = usePointsPurchaseStore();
 const balanceStore = usePointsBalanceStore();
 
 const selectedPlan = computed(
-  () => plans.value.find((p) => p.id === selecting.value) || null
+  () => plans.value.find((p) => p.id === selecting.value) || null,
 );
+
+function discountPercent(plan: PointPlanDto) {
+  return Math.round((1 - plan.price / plan.points) * 100);
+}
 
 function proceed() {
   if (!selectedPlan.value) return;
@@ -96,132 +103,78 @@ async function onPaymentModalClosed() {
 </script>
 
 <template>
-  <div
-    class="min-h-screen w-full bg-gradient-to-br from-primary/5 via-background to-background flex flex-col relative"
-  >
-    <header
-      class="flex items-center justify-between px-5 py-3 border-b bg-background/80 backdrop-blur"
-    >
-      <h1 class="text-xl font-bold tracking-tight">ポイント購入</h1>
-      <div class="flex gap-2">
-        <Button variant="ghost" size="sm" @click="closeOrBack">閉じる</Button>
-      </div>
-    </header>
-
-    <main class="flex-1 overflow-y-auto px-5 py-8">
-      <div class="mx-auto max-w-2xl space-y-8">
-        <!-- Heading -->
-        <div class="flex flex-col gap-3">
-          <h2
-            class="text-lg font-semibold tracking-tight flex items-center gap-2"
-          >
-            <span class="inline-block w-1.5 h-4 rounded bg-primary/70"></span>
-            ポイントプランを選択
-          </h2>
-          <p class="text-xs text-muted-foreground leading-relaxed">
-            ご希望のポイントパックを選び、次へ進んで支払い方法を選択します。価格は税込表示です。
-          </p>
-        </div>
-        <!-- Plans -->
-        <div v-if="loading" class="grid gap-4">
-          <div
-            v-for="n in 4"
-            :key="n"
-            class="h-24 rounded-md border bg-muted animate-pulse"
-          />
-        </div>
-        <div v-else>
-          <div v-auto-animate class="grid gap-4 sm:grid-cols-2">
-            <Button
-              v-for="plan in plans"
-              :key="plan.id"
+  <div class="close">
+    <button type="button" class="lamp-link" @click="closeOrBack">閉じる</button>
+  </div>
+  <PageHead title="ポイント購入">
+    <p>
+      ご希望のポイントパックを選び、次へ進んで支払い方法を選択します。価格は税込表示です。
+    </p>
+  </PageHead>
+  <section class="lamp-section">
+    <div class="lamp-inner columns">
+      <div class="plans">
+        <h2 class="lamp-h2">ポイントプランを選択</h2>
+        <p v-if="loading" class="message">読み込み中…</p>
+        <p v-else-if="error" class="message failed" role="alert">{{ error }}</p>
+        <p v-else-if="!plans.length" class="message">
+          利用可能なプランがありません。
+        </p>
+        <ul v-else>
+          <li v-for="plan in plans" :key="plan.id">
+            <button
               type="button"
-              variant="secondary"
+              class="plan"
               :aria-pressed="selecting === plan.id"
               @click="selectPlan(plan.id)"
-              :class="[
-                'w-full h-auto p-0 text-left group relative flex flex-col rounded-lg overflow-hidden bg-card/70 backdrop-blur-sm transition',
-                selecting === plan.id
-                  ? 'border-primary/60 ring-1 ring-primary/30 shadow-sm'
-                  : 'border-border/70',
-                'hover:shadow-md hover:border-primary/40 focus-visible:ring-primary/40',
-              ]"
             >
-              <div class="p-4 flex flex-col gap-3 w-full">
-                <div class="flex items-start justify-between w-full">
-                  <div class="flex flex-col gap-0.5">
-                    <span class="font-semibold tracking-tight text-sm">{{
-                      plan.name
-                    }}</span>
-                    <span class="text-[11px] text-muted-foreground"
-                      >{{ plan.points.toLocaleString() }} pt</span
-                    >
-                  </div>
-                  <span
-                    v-if="plan.price < plan.points"
-                    class="text-[10px] px-2 py-0.5 rounded-full bg-primary/15 text-primary font-medium tracking-wide"
+              <span class="what">
+                <span class="name"
+                  >{{ plan.name
+                  }}<span v-if="plan.price < plan.points" class="bonus"
                     >BONUS</span
-                  >
-                </div>
-                <div
-                  class="flex items-end justify-between text-sm font-medium tabular-nums"
+                  ></span
                 >
-                  <span>￥{{ plan.price.toLocaleString() }}</span>
-                  <span class="text-[11px] text-muted-foreground"
-                    >{{ (plan.price / plan.points).toFixed(2) }} 円 / pt</span
-                  >
-                </div>
-                <div
-                  v-if="plan.price < plan.points"
-                  class="text-[10px] text-emerald-600 dark:text-emerald-400"
+                <span class="points"
+                  >{{ plan.points.toLocaleString()
+                  }}<span class="unit">ポイント</span></span
                 >
-                  {{ Math.round((1 - plan.price / plan.points) * 100) }}% OFF
-                  相当
-                </div>
-                <span
-                  v-if="selecting === plan.id"
-                  class="absolute bottom-2 right-2 inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-primary/20 text-primary font-medium"
-                  >選択中</span
+              </span>
+              <span class="cost">
+                <span class="price"
+                  >{{ plan.price.toLocaleString()
+                  }}<span class="unit">円</span></span
                 >
-                <span
-                  class="absolute inset-px rounded-lg pointer-events-none opacity-0 group-hover:opacity-100 transition bg-gradient-to-br from-primary/10 to-transparent"
-                />
-              </div>
-            </Button>
-          </div>
-          <p v-if="!plans.length" class="text-sm text-muted-foreground">
-            利用可能なプランがありません。
-          </p>
-        </div>
-        <!-- Actions -->
-        <div class="space-y-3 pt-2">
-          <Button
-            class="w-full"
-            :disabled="!selecting || loading || !!error"
-            @click="proceed"
-          >
-            選択したプランで進む
-          </Button>
-          <Button variant="secondary" class="w-full" @click="closeOrBack"
-            >キャンセル</Button
-          >
-          <p v-if="purchaseError" class="text-xs text-destructive">
-            {{ purchaseError }}
-          </p>
-          <p
-            v-if="purchasing"
-            class="text-xs text-muted-foreground flex items-center gap-2"
-          >
-            <span
-              class="inline-block h-3 w-3 animate-spin rounded-full border border-current border-t-transparent"
-            ></span>
-            購入処理中...
-          </p>
-        </div>
-        <!-- Notes -->
-        <div
-          class="pt-4 border-t text-[11px] leading-relaxed text-muted-foreground space-y-2"
+                <span v-if="plan.price < plan.points" class="off"
+                  >{{ discountPercent(plan) }}% OFF 相当</span
+                >
+                <span class="rate"
+                  >{{ (plan.price / plan.points).toFixed(2) }} 円 / pt</span
+                >
+              </span>
+              <span class="chosen"
+                ><Check aria-hidden="true" /><span>選択中</span></span
+              >
+            </button>
+          </li>
+        </ul>
+      </div>
+      <div class="next">
+        <Button
+          size="lg"
+          class="w-full"
+          :disabled="!selecting || loading || !!error"
+          @click="proceed"
         >
+          選択したプランで進む
+        </Button>
+        <Button variant="outline" class="w-full" @click="closeOrBack"
+          >キャンセル</Button
+        >
+        <p v-if="purchaseError" class="failed" role="alert">
+          {{ purchaseError }}
+        </p>
+        <div class="notes">
           <p>
             ご購入いただいたポイントは即時反映され、入札やサービス利用にお使いいただけます。
           </p>
@@ -231,70 +184,195 @@ async function onPaymentModalClosed() {
           <p>不明点がある場合は、購入前にサポートまでお問い合わせください。</p>
         </div>
       </div>
-    </main>
-    <PaymentMethodModal
-      :open="showPaymentModal"
-      :amount="selectedPlan?.price || 0"
-      @completed="onPaymentCompleted"
-      @close="onPaymentModalClosed"
-    >
-      <div
-        v-if="selectedPlan"
-        class="rounded-md border bg-background/60 backdrop-blur px-3 py-2 text-[11px] leading-relaxed space-y-1"
-      >
-        <div class="flex items-center justify-between text-xs font-medium">
-          <span class="flex items-center gap-1">
-            <span
-              class="inline-flex items-center justify-center w-5 h-5 rounded bg-primary/20 text-primary text-[10px] font-bold"
-              >P</span
-            >
-            {{ selectedPlan.name }}
-          </span>
-          <span class="tabular-nums"
-            >￥{{ selectedPlan.price.toLocaleString() }}</span
-          >
-        </div>
-        <div
-          class="flex items-center justify-between text-[10px] text-muted-foreground/80"
-        >
-          <span>ポイント</span>
-          <span class="font-medium tabular-nums"
-            >{{ selectedPlan.points.toLocaleString() }} pt</span
-          >
-        </div>
-        <div
-          v-if="selectedPlan.price < selectedPlan.points"
-          class="text-[10px] text-emerald-600 dark:text-emerald-400 flex items-center justify-between pt-1 border-t"
-        >
-          <span>お得度</span>
-          <span>
-            {{
-              Math.round((1 - selectedPlan.price / selectedPlan.points) * 100)
-            }}% OFF 相当
-          </span>
-        </div>
-      </div>
-    </PaymentMethodModal>
-    <!-- Full-screen purchasing overlay -->
-    <div
-      v-if="purchasing"
-      class="absolute inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-background/80 backdrop-blur-sm"
-    >
-      <div
-        class="flex flex-col items-center gap-4 px-6 py-8 rounded-lg border bg-card/70 shadow-lg"
-      >
-        <span
-          class="inline-block h-10 w-10 animate-spin rounded-full border-2 border-primary border-t-transparent"
-        ></span>
-        <div class="flex flex-col items-center gap-1">
-          <p class="text-sm font-medium tracking-tight">購入処理中...</p>
-          <p class="text-[11px] text-muted-foreground">
-            しばらくそのままでお待ちください
-          </p>
-        </div>
-      </div>
     </div>
-  </div>
+  </section>
+  <PaymentMethodModal
+    :open="showPaymentModal"
+    :amount="selectedPlan?.price || 0"
+    @completed="onPaymentCompleted"
+    @close="onPaymentModalClosed"
+  >
+    <dl v-if="selectedPlan" class="lamp-rows">
+      <div>
+        <dt>{{ selectedPlan.name }}</dt>
+        <dd>{{ selectedPlan.price.toLocaleString() }}円</dd>
+      </div>
+      <div>
+        <dt>ポイント</dt>
+        <dd>{{ selectedPlan.points.toLocaleString() }}ポイント</dd>
+      </div>
+      <div v-if="selectedPlan.price < selectedPlan.points">
+        <dt>お得度</dt>
+        <dd>{{ discountPercent(selectedPlan) }}% OFF 相当</dd>
+      </div>
+    </dl>
+  </PaymentMethodModal>
+  <BusyOverlay v-if="purchasing" title="購入処理中...">
+    しばらくそのままでお待ちください
+  </BusyOverlay>
 </template>
 
-<style scoped></style>
+<style scoped>
+.close {
+  display: flex;
+  justify-content: flex-end;
+  max-width: 1360px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 8px clamp(16px, 2.4vw, 32px) 0;
+}
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 32px 72px;
+}
+.plans {
+  flex: 1.7 1 480px;
+  min-width: 0;
+}
+.next {
+  flex: 1 1 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+ul {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plan {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 92px;
+  padding: 10px 22px;
+  border: 2px solid var(--ink);
+  border-radius: 26px;
+  background: #fff;
+  text-align: left;
+}
+.plan:hover {
+  background: var(--gold-pale);
+}
+.plan[aria-pressed="true"] {
+  background: var(--gold);
+}
+.what,
+.cost {
+  display: flex;
+  flex-direction: column;
+}
+.what {
+  flex: 1;
+  min-width: 0;
+}
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.bonus {
+  padding: 0 10px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  line-height: 22px;
+}
+.points {
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.unit {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.cost {
+  align-items: flex-end;
+  line-height: 1.35;
+}
+.price {
+  font-size: 22px;
+  font-weight: 900;
+}
+.off {
+  color: var(--hot);
+  font-size: 15px;
+  font-weight: 900;
+}
+.rate {
+  font-size: 13px;
+}
+.chosen {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 44px;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.4;
+}
+.chosen svg {
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  color: transparent;
+  stroke-width: 4;
+}
+.chosen span {
+  visibility: hidden;
+}
+.plan[aria-pressed="true"] .chosen svg {
+  background: var(--ink);
+  color: #fff;
+}
+.plan[aria-pressed="true"] .chosen span {
+  visibility: visible;
+}
+.notes {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 2px solid var(--ink);
+  font-size: 15px;
+}
+.notes p {
+  margin: 0 0 8px;
+}
+.message {
+  margin: 0;
+  padding: 18px 0;
+  font-weight: 700;
+}
+.failed {
+  margin: 0;
+  color: var(--hot);
+  font-weight: 700;
+}
+@media (max-width: 699px) {
+  .plans,
+  .next {
+    flex-basis: 100%;
+  }
+  .plan {
+    gap: 8px;
+    padding: 10px 14px 10px 18px;
+  }
+  .points {
+    font-size: 26px;
+  }
+}
+</style>

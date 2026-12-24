@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import { Button } from "@/components/ui/button";
+import FormField from "@/components/lamp/FormField.vue";
+import Input from "@/components/ui/input/Input.vue";
+import PaymentForm from "../PaymentForm.vue";
 import {
   Select,
   SelectTrigger,
@@ -105,7 +107,7 @@ const banks: BankInfo[] = [
   },
 ];
 const availableBranches = computed(
-  () => banks.find((b) => b.name === bankName.value)?.branches || []
+  () => banks.find((b) => b.name === bankName.value)?.branches || [],
 );
 const submitting = ref(false);
 const error = ref<string | null>(null);
@@ -116,7 +118,7 @@ const canSubmit = computed(
     branchName.value &&
     accountNumber.value &&
     accountHolder.value &&
-    !submitting.value
+    !submitting.value,
 );
 
 async function submit() {
@@ -143,72 +145,62 @@ async function submit() {
 </script>
 
 <template>
-  <div class="space-y-4">
-    <div class="text-sm font-medium">銀行振込</div>
-    <div class="space-y-4 text-sm">
-      <div class="space-y-1">
-        <label class="text-xs font-medium">銀行名</label>
-        <Select v-model="bankName">
-          <SelectTrigger class="w-full">
-            <SelectValue placeholder="選択してください" />
-          </SelectTrigger>
-          <SelectContent class="z-[9999]">
-            <SelectGroup>
-              <SelectItem v-for="b in banks" :key="b.name" :value="b.name">
-                {{ b.name }}
-              </SelectItem>
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </div>
-      <div class="space-y-1">
-        <label class="text-xs font-medium">支店名</label>
-        <Select v-model="branchName" :disabled="!bankName">
-          <SelectTrigger class="w-full">
-            <SelectValue
-              :placeholder="bankName ? '支店を選択' : '先に銀行を選択'"
-            />
-          </SelectTrigger>
-          <SelectContent class="z-[9999]">
-            <SelectGroup>
-              <SelectItem v-for="br in availableBranches" :key="br" :value="br">
-                {{ br }}
-              </SelectItem>
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </div>
-      <div class="space-y-1">
-        <label class="text-xs font-medium">口座番号</label>
-        <input
-          v-model="accountNumber"
-          type="text"
-          placeholder="0123456"
-          class="w-full rounded-md border bg-background/70 backdrop-blur px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-        />
-      </div>
-      <div class="space-y-1">
-        <label class="text-xs font-medium">名義</label>
-        <input
-          v-model="accountHolder"
-          type="text"
-          placeholder="ナカモリ アキナ"
-          class="w-full rounded-md border bg-background/70 backdrop-blur px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-        />
-      </div>
-    </div>
-    <p class="text-[11px] text-muted-foreground leading-relaxed">
+  <PaymentForm
+    title="銀行振込"
+    submit-label="振込を登録"
+    :can-submit="!!canSubmit"
+    :submitting="submitting"
+    :error="error"
+    @submit="submit"
+  >
+    <FormField v-slot="{ field }" label="銀行名">
+      <Select v-model="bankName">
+        <SelectTrigger v-bind="field">
+          <SelectValue placeholder="選択してください" />
+        </SelectTrigger>
+        <SelectContent class="z-[9999]">
+          <SelectGroup>
+            <SelectItem v-for="b in banks" :key="b.name" :value="b.name">{{
+              b.name
+            }}</SelectItem>
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </FormField>
+    <FormField v-slot="{ field }" label="支店名">
+      <Select v-model="branchName" :disabled="!bankName">
+        <SelectTrigger v-bind="field">
+          <SelectValue
+            :placeholder="bankName ? '支店を選択' : '先に銀行を選択'"
+          />
+        </SelectTrigger>
+        <SelectContent class="z-[9999]">
+          <SelectGroup>
+            <SelectItem v-for="br in availableBranches" :key="br" :value="br">{{
+              br
+            }}</SelectItem>
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </FormField>
+    <FormField v-slot="{ field }" label="口座番号">
+      <Input
+        v-model="accountNumber"
+        v-bind="field"
+        type="text"
+        placeholder="0123456"
+      />
+    </FormField>
+    <FormField v-slot="{ field }" label="名義">
+      <Input
+        v-model="accountHolder"
+        v-bind="field"
+        type="text"
+        placeholder="ナカモリ アキナ"
+      />
+    </FormField>
+    <p class="m-0 text-[15px]">
       振込方式の場合、即時反映されない場合があります。
     </p>
-    <p v-if="error" class="text-xs text-destructive">{{ error }}</p>
-    <Button :disabled="!canSubmit" class="w-full" @click="submit">
-      <span v-if="!submitting">振込を登録</span>
-      <span v-else class="flex items-center gap-2"
-        ><span
-          class="animate-spin h-4 w-4 border-2 border-current border-t-transparent rounded-full"
-        ></span
-        >処理中...</span
-      >
-    </Button>
-  </div>
+  </PaymentForm>
 </template>

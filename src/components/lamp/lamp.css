@@ -1,0 +1,107 @@
+/* 「ランプ」デザインの共通の形。色は index.css の :root にある */
+.lamp-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: clip;
+  background: var(--ground);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.6;
+}
+.lamp-page > main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+/* 中身が短い画面でも、最後の区画をフッターまで伸ばす */
+.lamp-page > main > :last-child {
+  flex-grow: 1;
+}
+.lamp-page :is(a, button, summary):focus-visible {
+  outline: 3px solid var(--focus, var(--ink));
+  outline-offset: 3px;
+}
+
+/* 横いっぱいの区画と、その中身の幅 */
+.lamp-section {
+  padding: 48px clamp(16px, 2.4vw, 32px) 60px;
+  background: #fff;
+}
+.lamp-section.mint {
+  background: var(--smoke);
+}
+.lamp-inner {
+  width: 100%;
+  max-width: 1296px;
+  margin: 0 auto;
+}
+.lamp-h2 {
+  margin: 0 0 14px;
+  color: inherit;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.35;
+}
+.lamp-link {
+  font-weight: 700;
+  line-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 太い線で始まり、細い線で区切る表。<dl><div><dt><dd> で使う */
+.lamp-rows {
+  margin: 0;
+  border-top: 2px solid var(--ink);
+}
+.lamp-rows > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
+  padding: 11px 4px;
+  border-bottom: 1px solid var(--rows-line, var(--line));
+}
+.lamp-rows dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+
+/* 入札の帯のかわりに出す、読み込み中や失敗の表示 */
+.lamp-status {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 24px;
+  min-height: 148px;
+  padding: 24px 16px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+  --focus: #fff;
+}
+.lamp-status :is(a, button) {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 4px 24px;
+  border-radius: 24px;
+  background: var(--gold);
+  color: var(--ink);
+  font-weight: 900;
+}
+
+@media (max-width: 699px) {
+  .lamp-section {
+    padding-block: 32px 44px;
+  }
+}

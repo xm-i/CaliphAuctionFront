@@ -78,45 +78,56 @@ html {
 /* *=========== Theme =========== */
 @layer base {
   :root {
-    /* Slightly warmer neutral background + vivid accent */
-    --background: 216 33% 98%;
-    --foreground: 222 60% 6%;
+    /* 「ランプ」デザインの色 */
+    --ground: #f4745a;
+    --ink: #17302b;
+    --ink-hover: #2a4d46;
+    --smoke: #bfe9d6;
+    --smoke-shadow: #d9563d;
+    --gold: #f2b738;
+    --gold-hover: #ffca55;
+    --gold-pale: #fcefc9;
+    --hot: #a8200d;
+    --line: #b9cbc4;
+    --palace: #e8634a;
+    --palace-window: #f9a27c;
+    --star: #ffe3a0;
+
+    /* shadcn の部品に渡す色 */
+    --background: 0 0% 100%;
+    --foreground: 168 35% 14%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222 60% 6%;
+    --card-foreground: 168 35% 14%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 60% 6%;
+    --popover-foreground: 168 35% 14%;
 
-    --primary: 222 75% 52%; /* vivid indigo */
-    --primary-foreground: 210 40% 98%;
+    --primary: 168 35% 14%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 220 22% 94%;
-    --secondary-foreground: 222 55% 12%;
+    --secondary: 153 49% 83%;
+    --secondary-foreground: 168 35% 14%;
 
-    --muted: 220 16% 92%;
-    --muted-foreground: 220 9% 42%;
+    --muted: 153 30% 92%;
+    --muted-foreground: 168 15% 35%;
 
-  /* Accent (was purple). Replaced with desaturated blue-gray for consistency */
-  --accent: 218 24% 88%;
-  --accent-foreground: 222 55% 14%;
+    --accent: 153 49% 83%;
+    --accent-foreground: 168 35% 14%;
 
-  /* Dedicated select highlight (used instead of former purple) */
-  --select-accent: 222 90% 96%;
+    --destructive: 7 86% 35%;
+    --destructive-foreground: 0 0% 100%;
 
-    --destructive: 0 72% 54%;
-    --destructive-foreground: 0 0% 98%;
-
-    --border: 220 15% 85%;
-    --input: 220 15% 85%;
-    --ring: 222 75% 52%;
-    --radius: 0.65rem;
+    --border: 157 15% 76%;
+    --input: 157 15% 70%;
+    --ring: 41 88% 58%;
+    --radius: 1.25rem;
     --chart-1: 226 71% 55%;
     --chart-2: 162 72% 40%;
     --chart-3: 34 94% 57%;
     --chart-4: 281 83% 63%;
     --chart-5: 339 84% 60%;
-  --gradient-accent: 245 70% 60%;
+    --gradient-accent: 245 70% 60%;
   }
 
   .dark {
@@ -161,12 +172,14 @@ html {
   * {
     @apply border-border;
   }
+  html {
+    background: var(--ground);
+  }
   body {
-    @apply bg-background text-foreground antialiased min-h-screen flex flex-col;
-    background-image:
-      radial-gradient(circle at 20% 20%, hsl(var(--primary)/0.08), transparent 60%),
-      radial-gradient(circle at 80% 30%, hsl(var(--accent)/0.08), transparent 55%);
-    background-attachment: fixed;
+    @apply text-foreground antialiased min-h-screen flex flex-col;
+    font-family:
+      "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans",
+      "Yu Gothic", sans-serif;
   }
 
   h1,h2,h3,h4 {
@@ -182,9 +195,9 @@ html {
 
   /* Scrollbar (webkit) */
   *::-webkit-scrollbar { width: 10px; height:10px; }
-  *::-webkit-scrollbar-track { background: hsl(var(--background)); }
-  *::-webkit-scrollbar-thumb { background: hsl(var(--muted)); border-radius: 9999px; }
-  *::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground)/0.65); }
+  *::-webkit-scrollbar-track { background: transparent; }
+  *::-webkit-scrollbar-thumb { background: hsl(var(--primary)/0.45); border-radius: 9999px; }
+  *::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary)/0.7); }
 }
 
 @layer components {

@@ -7,45 +7,33 @@ import {
   type CategoryDto,
 } from "@/api/auction";
 import { useRoute } from "vue-router";
-import { ref, watch, computed } from "vue";
-import { Button } from "@/components/ui/button";
+import { ref, watch, computed, onMounted } from "vue";
+import PageHead from "@/components/lamp/PageHead.vue";
 
 const route = useRoute();
-const loading = ref(false);
 const total = ref<number | null>(null);
-const lastResponse = ref<SearchResponse | null>(null);
 const categories = ref<CategoryDto[]>([]);
 const loadingCategories = ref(false);
 const categoryError = ref<string | null>(null);
 
-async function fetchAll() {
+async function fetchAll(): Promise<SearchResponse> {
   const categoryId = route.query.categoryId as string | undefined;
-  loading.value = true;
-  try {
-    const res = await searchAuctions({
-      categoryId: categoryId ? Number(categoryId) : undefined,
-      limit: 100,
-    } as any);
-    lastResponse.value = res;
-    total.value = res.items.length;
-    return res;
-  } finally {
-    loading.value = false;
-  }
+  const res = await searchAuctions({
+    categoryId: categoryId ? Number(categoryId) : undefined,
+    limit: 100,
+  });
+  total.value = res.items.length;
+  return res;
 }
 
 const gridRef = ref<InstanceType<typeof AuctionItemRealtimeGrid> | null>(null);
 
 const categoryId = computed(() => route.query.categoryId as string | undefined);
-const categoryName = computed(() => {
-  if (!categoryId.value) return null;
-  const idNum = Number(categoryId.value);
-  const c = categories.value.find((c) => c.id === idNum);
-  return c?.name || null;
-});
+const isKnownCategory = computed(() =>
+  categories.value.some((c) => c.id === Number(categoryId.value)),
+);
 
-async function ensureCategories() {
-  if (categories.value.length || loadingCategories.value) return;
+async function loadCategories() {
   loadingCategories.value = true;
   categoryError.value = null;
   try {
@@ -59,73 +47,93 @@ async function ensureCategories() {
 
 watch(
   () => route.query.categoryId,
-  async () => {
-    if (categoryId.value) await ensureCategories();
-    await gridRef.value?.reload();
-  }
+  () => gridRef.value?.reload(),
 );
 
-// 初回（カテゴリ指定されていたら取得）
-if (categoryId.value) ensureCategories();
+onMounted(loadCategories);
 </script>
 
 <template>
-  <section class="container lg:w-[90%] py-6 space-y-8">
-    <div class="flex flex-col gap-4">
-      <div class="flex flex-col md:flex-row md:items-end gap-4 justify-between">
-        <div class="space-y-1">
-          <h1 class="text-3xl font-bold tracking-tight flex items-center gap-3">
-            検索
-            <span
-              v-if="total !== null"
-              class="text-sm font-normal text-muted-foreground"
-              >{{ total }} 件</span
-            >
-          </h1>
-          <p class="text-sm text-muted-foreground">
-            カテゴリで商品を探索できます。
-          </p>
-        </div>
-        <div class="flex gap-2 md:justify-end">
-          <Button
-            size="sm"
-            variant="secondary"
-            :disabled="loading"
-            @click="gridRef?.reload()"
-            >再読み込み</Button
-          >
-        </div>
-      </div>
-
-      <div
-        v-if="categoryId"
-        class="flex flex-wrap gap-2 text-[11px] items-center"
+  <PageHead title="検索">
+    <p>カテゴリで商品を探索できます。</p>
+    <nav aria-label="カテゴリ">
+      <router-link to="/search" :class="{ active: !categoryId }"
+        >すべてのカテゴリ</router-link
       >
-        <span
-          class="px-2 py-0.5 rounded-full bg-primary/15 text-primary"
-          v-if="categoryName"
-          >カテゴリ: {{ categoryName }}</span
-        >
-        <span
-          v-else
-          class="px-2 py-0.5 rounded-full bg-muted text-muted-foreground"
-        >
-          {{
-            loadingCategories ? "読み込み中…" : categoryError || "カテゴリ不明"
-          }}
-        </span>
-      </div>
-    </div>
-
-    <div class="pt-2">
-      <AuctionItemRealtimeGrid
-        ref="gridRef"
-        :fetch-fn="fetchAll"
-        :empty-message="'商品がありません。'"
-        :animate="true"
-      />
-    </div>
+      <router-link
+        v-for="c in categories"
+        :key="c.id"
+        :to="`/search?categoryId=${c.id}`"
+        :class="{ active: categoryId === String(c.id) }"
+        :aria-current="categoryId === String(c.id) ? 'page' : undefined"
+        >{{ c.name
+        }}<span class="count">{{ c.activeItemCount }}</span></router-link
+      >
+      <span v-if="loadingCategories" class="state">読み込み中…</span>
+      <span v-else-if="categoryError" class="state">{{ categoryError }}</span>
+      <span v-else-if="categoryId && !isKnownCategory" class="state"
+        >カテゴリ不明</span
+      >
+    </nav>
+  </PageHead>
+  <section class="lamp-section mint list">
+    <AuctionItemRealtimeGrid
+      ref="gridRef"
+      class="lamp-inner"
+      :fetch-fn="fetchAll"
+      empty-message="商品がありません。"
+    >
+      <strong v-if="total !== null" class="total">{{ total }} 件</strong>
+    </AuctionItemRealtimeGrid>
   </section>
 </template>
 
-<style scoped></style>
+<style scoped>
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+nav a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 18px;
+  border: 2px solid var(--ink);
+  border-radius: 22px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+nav a:hover {
+  background: #fff;
+}
+nav a.active {
+  background: var(--ink);
+  color: #fff;
+}
+.count {
+  font-size: 14px;
+}
+.state {
+  align-self: center;
+  font-weight: 700;
+}
+.list {
+  padding-top: 0;
+}
+.total {
+  font-size: 20px;
+  font-weight: 900;
+}
+@media (max-width: 699px) {
+  nav {
+    gap: 8px;
+  }
+  nav a {
+    padding: 6px 14px;
+    font-size: 15px;
+  }
+}
+</style>

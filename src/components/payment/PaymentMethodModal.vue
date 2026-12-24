@@ -26,7 +26,7 @@ watch(
       // Reset state when closed
       step.value = "select";
     }
-  }
+  },
 );
 
 function backToSelect() {
@@ -39,100 +39,119 @@ function handleCompleted(deposit: DepositResponse) {
 
 <template>
   <teleport to="body">
-    <div
-      v-if="open"
-      class="fixed inset-0 z-[200] flex items-center justify-center"
-    >
+    <div v-if="open" class="payment">
+      <div class="backdrop" @click="emit('close')" />
       <div
-        class="absolute inset-0 bg-background/70 backdrop-blur-sm"
-        @click="emit('close')"
-      />
-      <div
-        class="relative w-full max-w-lg mx-auto rounded-lg border bg-card/90 backdrop-blur p-5 shadow-xl space-y-4 animate-in fade-in zoom-in"
+        class="panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="payment-title"
       >
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold tracking-tight">決済方法の選択</h2>
+        <div class="head">
+          <h2 id="payment-title" class="lamp-h2">決済方法の選択</h2>
           <Button
             v-if="step === 'select'"
             variant="link"
-            class="text-xs px-0 h-auto font-normal text-muted-foreground hover:text-foreground"
+            size="sm"
+            class="px-0"
             @click="emit('close')"
             >閉じる</Button
           >
           <Button
             v-else
             variant="link"
-            class="text-xs px-0 h-auto font-normal text-muted-foreground hover:text-foreground"
+            size="sm"
+            class="px-0"
             @click="backToSelect"
             >戻る</Button
           >
         </div>
-        <div class="space-y-2">
-          <slot />
-        </div>
+        <slot />
 
-        <div v-if="step === 'select'" class="grid gap-3">
-          <div class="text-xs text-muted-foreground">
-            支払い方法を選択してください
-          </div>
-          <div class="grid sm:grid-cols-3 gap-3">
-            <Button type="button" variant="secondary" @click="step = 'paypal'"
-              >PayPal</Button
-            >
-            <Button type="button" variant="secondary" @click="step = 'card'"
-              >クレジットカード</Button
-            >
-            <Button type="button" variant="secondary" @click="step = 'bank'"
-              >銀行振込</Button
-            >
-          </div>
+        <div v-if="step === 'select'" class="methods">
+          <p>支払い方法を選択してください</p>
+          <Button variant="outline" @click="step = 'paypal'">PayPal</Button>
+          <Button variant="outline" @click="step = 'card'"
+            >クレジットカード</Button
+          >
+          <Button variant="outline" @click="step = 'bank'">銀行振込</Button>
         </div>
-
-        <template v-else>
-          <div class="pt-1">
-            <PaypalPaymentForm
-              v-if="step === 'paypal'"
-              :amount="amount"
-              @completed="handleCompleted"
-            />
-            <CreditCardPaymentForm
-              v-else-if="step === 'card'"
-              :amount="amount"
-              @completed="handleCompleted"
-            />
-            <BankTransferPaymentForm
-              v-else-if="step === 'bank'"
-              :amount="amount"
-              @completed="handleCompleted"
-            />
-          </div>
-        </template>
+        <PaypalPaymentForm
+          v-else-if="step === 'paypal'"
+          :amount="amount"
+          @completed="handleCompleted"
+        />
+        <CreditCardPaymentForm
+          v-else-if="step === 'card'"
+          :amount="amount"
+          @completed="handleCompleted"
+        />
+        <BankTransferPaymentForm
+          v-else-if="step === 'bank'"
+          :amount="amount"
+          @completed="handleCompleted"
+        />
       </div>
     </div>
   </teleport>
 </template>
 
 <style scoped>
-.animate-in.fade-in {
-  animation: fadeIn 0.15s ease;
+.payment {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
 }
-.animate-in.zoom-in {
-  animation: zoomIn 0.2s ease;
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgb(23 48 43 / 0.75);
 }
-@keyframes fadeIn {
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  max-width: 520px;
+  max-height: 100%;
+  padding: 24px 28px 28px;
+  overflow-y: auto;
+  border-radius: 26px;
+  background: #fff;
+  animation: appear 0.2s ease;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.head .lamp-h2 {
+  margin: 0;
+}
+.methods {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.methods p {
+  margin: 0;
+  font-weight: 700;
+}
+@media (max-width: 699px) {
+  .panel {
+    padding: 18px 18px 22px;
+  }
+}
+@keyframes appear {
   from {
     opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes zoomIn {
-  from {
     transform: scale(0.95);
-  }
-  to {
-    transform: scale(1);
   }
 }
 </style>

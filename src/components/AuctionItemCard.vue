@@ -1,230 +1,194 @@
 <script setup lang="ts">
-import type { SearchItemDto } from "@/api/auction";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { numberWithComma } from "@/utils";
-import PlaceBidButton from "@/components/PlaceBidButton.vue";
-import CountdownTimer from "@/components/CountdownTimer.vue";
-import { ref, watch, computed } from "vue";
-import { toCdnUrl } from "@/lib/cdn"; // Normalizes relative item image paths to CDN
+import { computed, onUnmounted, ref, watch } from "vue";
+import { AuctionStatus, type SearchItemDto } from "@/api/auction";
+import LampBidButton from "@/components/home/LampBidButton.vue";
+import { useJoin } from "@/components/lamp/join";
 import { useAuth } from "@/composables/useAuth";
-import { AuctionStatus } from "@/api/auction";
+import { toCdnUrl } from "@/lib/cdn"; // Normalizes relative item image paths to CDN
+import { remainingText } from "@/lib/timeText";
 
+/** 商品一覧の1つ。白い円に商品、その下に残り時間と価格と入札ボタン */
 const props = defineProps<{
   item: SearchItemDto;
+  now: number;
 }>();
-
-const refreshing = ref(false);
-const imgLoaded = ref(false);
-const priceChange = ref<null | "up">(null);
-const { user } = useAuth();
-
-const isHighest = computed(
-  () =>
-    !!user?.value &&
-    props.item.currentHighestBidUserId &&
-    user.value.id === props.item.currentHighestBidUserId,
-);
-
-const isEnded = computed(() => props.item.status === AuctionStatus.Ended);
 
 const emit = defineEmits<{ (e: "refresh", id: number): void }>();
 
-function onFinished() {
-  refreshing.value = true;
-  emit("refresh", props.item.id);
-}
+const { user } = useAuth();
+const join = useJoin();
 
-watch(
-  () => [props.item.endTime],
-  () => {
-    refreshing.value = false;
-  },
+const seconds = computed(() =>
+  Math.floor((props.item.endTime.getTime() - props.now) / 1000),
+);
+const isEnded = computed(() => props.item.status === AuctionStatus.Ended);
+const isHighest = computed(
+  () =>
+    user.value?.id != null &&
+    user.value.id === props.item.currentHighestBidUserId,
 );
 
+// 入札が入ったら価格を光らせる
+const flashing = ref(false);
+let flashTimer: number | undefined;
 watch(
   () => props.item.currentPrice,
-  (newVal, oldVal) => {
-    if (oldVal != null && newVal > oldVal) {
-      priceChange.value = "up";
-      window.setTimeout(() => (priceChange.value = null), 2000);
-    }
+  (price, old) => {
+    if (price <= old) return;
+    flashing.value = true;
+    window.clearTimeout(flashTimer);
+    flashTimer = window.setTimeout(() => (flashing.value = false), 900);
   },
 );
+onUnmounted(() => window.clearTimeout(flashTimer));
 </script>
 
 <template>
-  <Card
-    class="relative flex flex-col h-full overflow-hidden group bg-card/70 backdrop-blur-sm border-border/60 hover-raise soft-transition"
-    :class="[
-      isHighest && !isEnded ? 'ring-1 ring-primary/50 shadow-primary/20' : '',
-      isEnded ? 'opacity-90 grayscale-[25%]' : '',
-    ]"
-  >
-    <div
-      class="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-gradient-to-br from-primary/5 via-transparent to-accent/5"
-    ></div>
-    <CardHeader class="p-0 pb-3 gap-0">
-      <div class="relative overflow-hidden rounded-md mb-2">
-        <!-- Image Wrapper with skeleton -->
-        <div class="relative block">
-          <router-link :to="`/auction/${item.id}`" class="block">
-            <img
-              :src="toCdnUrl(item.thumbnailImageUrl)"
-              :alt="item.name + ' のサムネイル'"
-              class="w-full aspect-square object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-              loading="lazy"
-              @load="imgLoaded = true"
-            />
-          </router-link>
-          <div
-            v-if="!imgLoaded"
-            class="absolute inset-0 flex items-center justify-center bg-muted/40 animate-pulse"
-          >
-            <span class="text-[10px] text-muted-foreground">Loading…</span>
-          </div>
-        </div>
-        <!-- Top Right status/labels -->
-        <div class="absolute top-2 right-2 flex flex-col gap-1 items-end">
-          <span
-            v-if="isHighest && !isEnded"
-            class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary text-primary-foreground shadow-sm ring-1 ring-primary/60 drop-shadow-sm"
-            >最高入札者</span
-          >
-          <span
-            v-if="isEnded"
-            class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-muted/80 text-muted-foreground"
-            >終了</span
-          >
-        </div>
-      </div>
-      <CardTitle
-        class="px-1 text-sm font-semibold leading-tight line-clamp-2 min-h-[2.5em]"
-      >
-        <router-link
-          :to="`/auction/${item.id}`"
-          class="hover:underline underline-offset-2"
-        >
-          {{ item.name }}
-        </router-link>
-      </CardTitle>
-    </CardHeader>
-
-    <CardContent class="pt-0 pb-1 text-center">
-      <div class="flex flex-col items-center gap-1">
-        <div
-          class="text-xl font-bold tracking-tight text-gradient-primary flex items-baseline gap-1 relative"
-          :class="[priceChange === 'up' ? 'price-up' : '']"
-        >
-          <span class="text-[11px] font-medium text-muted-foreground">¥</span>
-          <span class="inline-flex items-baseline">
-            {{ numberWithComma(item.currentPrice) }}
-            <span
-              v-if="priceChange === 'up'"
-              class="ml-1 text-[10px] text-emerald-500 font-semibold translate-y-0.5"
-              >▲</span
-            >
-          </span>
-        </div>
-        <div
-          v-if="item.currentHighestBidUserName"
-          class="text-[11px] font-medium text-foreground/90"
-        >
-          {{ item.currentHighestBidUserName }} さん
-        </div>
-        <div class="mt-1 text-2xl text-muted-foreground">
-          <CountdownTimer
-            :end-time="item.endTime"
-            @finished="onFinished"
-            v-slot="{ text, urgent }"
-          >
-            <span
-              :class="[
-                'inline-flex items-center gap-1 px-2 py-0.5 rounded-md transition-colors',
-                urgent
-                  ? 'bg-destructive/15 text-destructive font-semibold animate-[pulse_1s_ease-in-out_infinite]'
-                  : 'bg-secondary/50 text-foreground/70',
-              ]"
-            >
-              <span
-                class="w-2 h-2 rounded-full"
-                :class="
-                  urgent ? 'bg-destructive animate-ping-slow' : 'bg-primary/40'
-                "
-              ></span>
-              {{ text }}
-            </span>
-          </CountdownTimer>
-        </div>
-      </div>
-    </CardContent>
-
-    <CardContent class="pt-1 pb-3 flex justify-center mt-auto">
-      <PlaceBidButton
-        :auction-item-id="props.item.id"
-        :current-price="props.item.currentPrice"
-        :bid-increment="props.item.bidIncrement"
-        :bid-point-cost="props.item.bidPointCost"
-        :highest-bid-user-id="props.item.currentHighestBidUserId"
-        :loading="refreshing"
-        :status="props.item.status"
-        @onError="emit('refresh', props.item.id)"
-      />
-    </CardContent>
-    <div
-      class="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300"
-      :class="
-        (item as any).endTime &&
-        new Date(item.endTime).getTime() - Date.now() <= 10_000
-          ? 'opacity-100 animate-[flash_1s_steps(2)_infinite] bg-red-500/8'
-          : ''
-      "
-    ></div>
-    <div
-      v-if="isHighest && !isEnded"
-      class="pointer-events-none absolute inset-0 rounded-lg ring-1 ring-inset ring-primary/25"
-    ></div>
-  </Card>
+  <li class="card" :class="{ ended: isEnded }">
+    <router-link
+      :to="`/auction/${item.id}`"
+      class="photo"
+      :class="{ mine: isHighest }"
+      tabindex="-1"
+      aria-hidden="true"
+    >
+      <img :src="toCdnUrl(item.thumbnailImageUrl)" alt="" loading="lazy" />
+    </router-link>
+    <span class="left" :class="{ hot: !isEnded && seconds < 60 }"
+      ><template v-if="isEnded">終了</template
+      ><template v-else>あと{{ remainingText(seconds) }}</template></span
+    >
+    <router-link :to="`/auction/${item.id}`" class="name">{{
+      item.name
+    }}</router-link>
+    <span class="price" :class="{ flashing }"
+      >{{ item.currentPrice.toLocaleString() }}<span class="yen">円</span></span
+    >
+    <span class="bidder">{{
+      item.currentHighestBidUserName
+        ? `${item.currentHighestBidUserName} さん`
+        : ""
+    }}</span>
+    <LampBidButton
+      v-slot="{ nextAmount }"
+      class="bid"
+      :item="item"
+      :loading="seconds < 0"
+      @join="join"
+      @refresh="emit('refresh', $event)"
+      ><span class="amount">{{ nextAmount.toLocaleString() }}円で入札</span
+      ><span class="cost"
+        >{{ item.bidPointCost }}ポイント使います</span
+      ></LampBidButton
+    >
+  </li>
 </template>
 
 <style scoped>
-@keyframes flash {
-  0%,
-  100% {
-    opacity: 0.25;
-  }
-  50% {
-    opacity: 0;
-  }
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  text-align: center;
 }
-@keyframes ping-slow {
-  0% {
-    transform: scale(0.9);
-    opacity: 0.9;
-  }
-  50% {
-    transform: scale(1.25);
-    opacity: 0.3;
-  }
-  100% {
-    transform: scale(0.9);
-    opacity: 0.9;
-  }
+.photo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 196px;
+  margin-bottom: 12px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+  transition: box-shadow 0.15s;
 }
-.animate-ping-slow {
-  animation: ping-slow 1.4s ease-in-out infinite;
+.photo:hover,
+.photo.mine {
+  box-shadow: 0 0 0 6px var(--gold);
 }
-@keyframes priceFlashUp {
-  0% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
-  }
-  30% {
-    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.25);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
-  }
+.photo img {
+  width: 78%;
+  height: 59%;
+  object-fit: contain;
+  filter: brightness(1.045);
 }
-.price-up {
-  animation: priceFlashUp 0.85s ease;
+.ended .photo {
+  opacity: 0.6;
+}
+.left {
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.left.hot {
+  color: var(--hot);
+}
+.name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  /* 1行の名前でも、価格の高さを隣とそろえる */
+  min-height: 2.7em;
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.name:hover {
+  text-decoration: underline;
+}
+.price {
+  padding: 0 10px;
+  border-radius: 14px;
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  transition: background-color 0.5s;
+}
+.price.flashing {
+  background: var(--gold);
+  transition: none;
+}
+.yen {
+  font-size: 15px;
+}
+.bidder {
+  overflow: hidden;
+  max-width: 100%;
+  min-height: 22px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bid {
+  align-self: center;
+  justify-content: center;
+}
+button.bid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 196px;
+  min-height: 56px;
+  padding: 6px 8px;
+  border-radius: 28px;
+  line-height: 1.3;
+}
+.amount {
+  font-size: 16px;
+  font-weight: 900;
+}
+.cost {
+  font-size: 12px;
+  font-weight: 700;
 }
 </style>

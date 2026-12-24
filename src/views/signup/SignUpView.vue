@@ -1,14 +1,14 @@
 <script lang="ts" setup>
 import Input from "@/components/ui/input/Input.vue";
 import Button from "@/components/ui/button/Button.vue";
-import Separator from "@/components/ui/separator/Separator.vue";
-import Label from "@/components/ui/label/Label.vue";
+import FormField from "@/components/lamp/FormField.vue";
+import SmokeScene from "@/components/lamp/SmokeScene.vue";
+import TermsCheck from "@/components/lamp/TermsCheck.vue";
 import { useRouter } from "vue-router";
 import { useForm } from "vee-validate";
 import { toTypedSchema } from "@vee-validate/zod";
 import { z } from "zod";
 import { register } from "@/api/auth";
-import { RouterLink } from "vue-router";
 import { useAuth } from "@/composables/useAuth";
 import { watchEffect } from "vue";
 
@@ -67,88 +67,74 @@ const onSubmit = handleSubmit(async (values) => {
 </script>
 
 <template>
-  <div class="max-w-2xl mx-auto p-6 space-y-8">
-    <form class="space-y-6" @submit.prevent="onSubmit">
-      <div>
-        <Label for="email">メールアドレス</Label>
+  <SmokeScene title="会員登録">
+    <form @submit.prevent="onSubmit">
+      <p>普段お使いのメールアドレスやパスワードは入力しないでください。</p>
+      <FormField
+        v-slot="{ field }"
+        label="メールアドレス"
+        :error="errors.email"
+      >
         <Input
-          id="email"
           v-model="email"
-          v-bind="emailProps"
+          v-bind="{ ...emailProps, ...field }"
           placeholder="mail@example.com"
         />
-        <p v-if="errors.email" class="text-sm text-red-600 mt-1">
-          {{ errors.email }}
-        </p>
-      </div>
-      <div>
-        <Label for="password">パスワード</Label>
+      </FormField>
+      <FormField v-slot="{ field }" label="パスワード" :error="errors.password">
         <Input
-          id="password"
           v-model="password"
-          v-bind="passwordProps"
+          v-bind="{ ...passwordProps, ...field }"
           placeholder="p@ssw0rd!"
           type="password"
         />
-        <p v-if="errors.password" class="text-sm text-red-600 mt-1">
-          {{ errors.password }}
-        </p>
-      </div>
-      <div>
-        <Label for="password-confirm">パスワード確認</Label>
-        <Input
-          id="password-confirm"
-          v-model="passwordConfirm"
-          v-bind="passwordConfirmProps"
-          placeholder="p@ssw0rd!"
-          type="password"
-        />
-        <p v-if="errors.passwordConfirm" class="text-sm text-red-600 mt-1">
-          {{ errors.passwordConfirm }}
-        </p>
-      </div>
-      <div class="flex items-start gap-2">
-        <input
-          id="termsAccepted"
-          type="checkbox"
-          v-model="termsAccepted"
-          v-bind="termsAcceptedProps"
-          class="mt-1 h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
-          :aria-invalid="!!errors.termsAccepted"
-          :aria-describedby="errors.termsAccepted ? 'terms-error' : undefined"
-        />
-        <label class="text-sm leading-snug select-none">
-          <span>
-            <RouterLink
-              to="/about/terms"
-              class="underline font-medium"
-              target="_blank"
-              >利用規約</RouterLink
-            >
-            を読み、内容に同意します</span
-          >
-        </label>
-      </div>
-      <p
-        v-if="errors.termsAccepted"
-        id="terms-error"
-        class="text-sm text-red-600 -mt-1"
+      </FormField>
+      <FormField
+        v-slot="{ field }"
+        label="パスワード確認"
+        :error="errors.passwordConfirm"
       >
-        {{ errors.termsAccepted }}
-      </p>
-      <div class="flex justify-center">
-        <Button type="submit" :disabled="isSubmitting || !meta.valid">
-          <span v-if="isSubmitting">登録中...</span>
-          <span v-else>登録</span>
-        </Button>
-      </div>
+        <Input
+          v-model="passwordConfirm"
+          v-bind="{ ...passwordConfirmProps, ...field }"
+          placeholder="p@ssw0rd!"
+          type="password"
+        />
+      </FormField>
+      <TermsCheck
+        v-model="termsAccepted"
+        v-bind="termsAcceptedProps"
+        :error="errors.termsAccepted"
+      />
+      <Button type="submit" size="lg" :disabled="isSubmitting || !meta.valid">
+        {{ isSubmitting ? "登録中..." : "登録" }}
+      </Button>
     </form>
-    <Separator />
-    <div class="text-center">アカウントをお持ちの場合</div>
-    <div class="flex justify-center">
-      <Button>
-        <router-link to="/signin"> ログイン </router-link>
+    <div class="other">
+      <p>アカウントをお持ちの場合</p>
+      <Button as-child variant="secondary">
+        <router-link to="/signin">ログイン</router-link>
       </Button>
     </div>
-  </div>
+  </SmokeScene>
 </template>
+
+<style scoped>
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+p {
+  margin: 0;
+}
+.other {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 2px solid var(--ink);
+}
+.other p {
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+</style>

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Button } from "@/components/ui/button";
-import { computed, ref } from "vue";
-import { useAuth } from "@/composables/useAuth";
-import { placeBid, AuctionStatus } from "@/api/auction";
+import { ref } from "vue";
+import type { AuctionStatus } from "@/api/auction";
+import { usePlaceBid } from "@/composables/usePlaceBid";
 import { usePointsBalanceStore } from "@/stores/pointsBalance";
 import PreRegisterModal from "@/components/PreRegisterModal.vue";
 
@@ -24,85 +24,47 @@ const emit = defineEmits<{
   (e: "onError"): void;
 }>();
 
-const placing = ref(false);
 const showPreRegister = ref(false);
 const pointsBalanceStore = usePointsBalanceStore();
-const { isAuthenticated, user } = useAuth();
 
-const nextAmount = computed(() => props.currentPrice + props.bidIncrement);
-const insufficientBalance = computed(() => {
-  if (pointsBalanceStore.balance == null) {
-    return false;
-  }
-  return pointsBalanceStore.balance < props.bidPointCost;
-});
-const isSelfHighest = computed(
-  () =>
-    user.value?.id != null &&
-    props.highestBidUserId != null &&
-    user.value.id === props.highestBidUserId,
-);
-
-async function onClick() {
-  if (!isAuthenticated.value) {
-    showPreRegister.value = true;
-    return;
-  }
-  if (
-    props.loading ||
-    props.disabled ||
-    placing.value ||
-    isSelfHighest.value ||
-    insufficientBalance.value
-  ) {
-    return;
-  }
-  emit("onBeaforeClick");
-  placing.value = true;
-  try {
-    await placeBid({
-      auctionItemId: props.auctionItemId,
-      bidAmount: nextAmount.value,
-    });
-    emit("placed");
-    pointsBalanceStore.updateBalanceFromApi();
-  } catch (e: any) {
-    const message = "入札に失敗しました";
-    emit("error", message);
+const { state, insufficientBalance, place } = usePlaceBid(() => props, {
+  onGuest: () => (showPreRegister.value = true),
+  onBefore: () => emit("onBeaforeClick"),
+  onPlaced: () => emit("placed"),
+  onFailed: () => {
+    emit("error", "入札に失敗しました");
     emit("onError");
-  } finally {
-    placing.value = false;
-  }
-}
+  },
+});
 </script>
 
 <template>
   <div class="flex flex-col items-center gap-2">
-    <Button v-if="status === AuctionStatus.Ended" size="lg" disabled>
-      終了
-    </Button>
-    <Button v-else-if="loading" size="lg" disabled> 更新中 </Button>
+    <Button v-if="state === 'ended'" size="lg" disabled> 終了 </Button>
+    <Button v-else-if="state === 'loading'" size="lg" disabled> 更新中 </Button>
     <Button
-      v-else-if="!isAuthenticated"
+      v-else-if="state === 'guest'"
       size="lg"
       :disabled="disabled"
-      @click="onClick"
+      @click="place"
     >
       入札
     </Button>
-    <Button v-else-if="isSelfHighest" size="lg" disabled>
+    <Button v-else-if="state === 'highest'" size="lg" disabled>
       最高入札者です
     </Button>
-    <Button v-else-if="placing" size="lg" disabled> 処理中... </Button>
+    <Button v-else-if="state === 'placing'" size="lg" disabled>
+      処理中...
+    </Button>
     <Button
-      v-else-if="insufficientBalance"
+      v-else-if="state === 'insufficient'"
       size="lg"
       disabled
       variant="secondary"
     >
       残高不足 (必要: 🪙{{ bidPointCost.toLocaleString() }})
     </Button>
-    <Button v-else size="lg" :disabled="disabled" @click="onClick">
+    <Button v-else size="lg" :disabled="disabled" @click="place">
       +¥{{ bidIncrement.toLocaleString() }}で入札 <br />(🪙{{
         bidPointCost.toLocaleString()
       }}消費)

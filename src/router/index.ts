@@ -149,6 +149,7 @@ const routes: Array<RouteRecordRaw> = [
   },
   {
     path: "/mypage/charge",
+    // blankLayout: サイトのヘッダーとフッターを出さない（別ウィンドウでも開くため）
     name: "mypage-charge",
     meta: { requiresAuth: true, blankLayout: true, title: "ポイントチャージ" },
     component: () =>

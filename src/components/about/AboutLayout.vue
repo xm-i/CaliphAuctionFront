@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref, provide, onBeforeUnmount } from "vue";
+import { useEventListener } from "@vueuse/core";
+import { onMounted, ref, provide } from "vue";
+import type { GenieMood } from "@/components/lamp/genie";
+import PageHead from "@/components/lamp/PageHead.vue";
 
 interface SectionMeta {
   id: string;
@@ -10,6 +13,8 @@ const props = defineProps<{
   title: string;
   description?: string;
   enableToc?: boolean;
+  /** 見出しに立つ魔人の表情 */
+  mood?: GenieMood;
 }>();
 const enableToc = props.enableToc !== false;
 
@@ -23,90 +28,226 @@ provide("aboutSectionsRegister", (meta: SectionMeta) => {
   }
 });
 
-let observer: IntersectionObserver | null = null;
-
-onMounted(() => {
+// いま読んでいる項目。上から4割の線をこえた最後の項目を選ぶ
+function updateActive() {
   if (!enableToc) return;
-  const opts: IntersectionObserverInit = {
-    root: null,
-    rootMargin: "0px 0px -55% 0px",
-    threshold: [0, 1.0],
-  };
-  observer = new IntersectionObserver((entries) => {
-    entries.forEach((e) => {
-      if (e.isIntersecting) {
-        const id = (e.target as HTMLElement).id;
-        if (id) activeId.value = id;
-      }
-    });
-  }, opts);
-  sections.value.forEach((meta) => {
-    const el = document.getElementById(meta.id);
-    if (el) observer?.observe(el);
-  });
-});
+  const page = document.documentElement;
+  const atBottom = window.innerHeight + window.scrollY >= page.scrollHeight - 2;
+  const line = atBottom ? window.innerHeight : window.innerHeight * 0.4;
+  const passed = sections.value.filter(
+    ({ id }) =>
+      (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) <
+      line,
+  );
+  activeId.value = passed[passed.length - 1]?.id ?? "";
+}
 
-onBeforeUnmount(() => {
-  observer?.disconnect();
-  observer = null;
-});
+useEventListener(window, ["scroll", "resize"], updateActive, { passive: true });
+onMounted(updateActive);
 </script>
 
 <template>
-  <div class="relative">
-    <div
-      class="absolute inset-0 pointer-events-none select-none opacity-40 dark:opacity-20 [mask-image:radial-gradient(circle_at_center,rgba(0,0,0,0.25),transparent_70%)] bg-gradient-to-br from-primary/10 via-transparent to-secondary/10"
-    ></div>
-    <div class="relative mx-auto max-w-6xl px-4 md:px-6 py-10 md:py-14">
-      <header class="mb-10 space-y-4">
-        <h1 class="text-3xl md:text-4xl font-bold tracking-tight leading-tight">
-          {{ props.title }}
-        </h1>
-        <p
-          v-if="props.description"
-          class="text-muted-foreground text-sm md:text-base leading-relaxed max-w-3xl"
-        >
-          {{ props.description }}
-        </p>
-      </header>
-      <div
-        :class="[
-          'lg:grid gap-10',
-          enableToc ? 'lg:grid-cols-[minmax(0,3fr)_280px]' : '',
-        ]"
-      >
-        <main id="about-main" class="space-y-10">
-          <slot />
-        </main>
-        <aside v-if="enableToc && sections.length > 3" class="hidden lg:block">
-          <nav
-            aria-label="ページ内目次"
-            class="sticky top-28 rounded-lg border bg-card/60 backdrop-blur p-4 text-sm max-h-[70vh] overflow-auto"
-          >
-            <p
-              class="font-semibold text-xs mb-3 tracking-wide text-muted-foreground"
-            >
-              CONTENTS
-            </p>
-            <ul class="space-y-2">
-              <li v-for="s in sections" :key="s.id">
-                <a
-                  :href="`#${s.id}`"
-                  class="group block rounded px-2 py-1 transition-colors"
-                  :class="
-                    activeId === s.id
-                      ? 'bg-primary/10 text-primary font-medium'
-                      : 'hover:bg-muted/60'
-                  "
-                  >{{ s.title }}</a
-                >
-              </li>
-            </ul>
-          </nav>
-        </aside>
-      </div>
+  <PageHead :title="props.title" :mood="props.mood">
+    <p v-if="props.description">{{ props.description }}</p>
+  </PageHead>
+  <div class="lamp-section">
+    <div class="lamp-inner columns">
+      <article><slot /></article>
+      <aside v-if="enableToc && sections.length > 3">
+        <nav aria-label="ページ内目次">
+          <p>目次</p>
+          <ul>
+            <li v-for="s in sections" :key="s.id">
+              <a :href="`#${s.id}`" :class="{ active: activeId === s.id }">{{
+                s.title
+              }}</a>
+            </li>
+          </ul>
+        </nav>
+      </aside>
     </div>
   </div>
 </template>
 
-<style scoped></style>
+<style scoped>
+.columns {
+  display: flex;
+  align-items: flex-start;
+  gap: 72px;
+}
+article {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  min-width: 0;
+  max-width: 860px;
+}
+aside {
+  display: none;
+}
+nav {
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  border-top: 2px solid var(--ink);
+}
+nav p {
+  margin: 0;
+  padding: 10px 4px;
+  font-weight: 900;
+}
+nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+nav a {
+  display: block;
+  padding: 9px 12px 9px 4px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 1.5;
+}
+nav a:hover {
+  text-decoration: underline;
+}
+nav a.active {
+  padding-left: 12px;
+  background: var(--smoke);
+  font-weight: 700;
+}
+@media (min-width: 1000px) {
+  aside {
+    position: sticky;
+    top: 24px;
+    display: block;
+    flex: none;
+    width: 290px;
+    margin-left: auto;
+  }
+}
+@media (max-width: 699px) {
+  article {
+    gap: 36px;
+  }
+}
+
+/* 本文。各ページは見た目のクラスを持たず、ここでそろえる */
+article {
+  line-height: 1.85;
+}
+article :deep(p) {
+  margin: 0;
+}
+article :deep(h3) {
+  margin: 0 0 8px;
+  color: inherit;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.5;
+}
+article :deep(strong) {
+  font-weight: 900;
+}
+article :deep(ul),
+article :deep(ol) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.5em;
+}
+article :deep(ul) {
+  list-style: disc;
+}
+article :deep(ol) {
+  list-style: decimal;
+}
+article :deep(li ul) {
+  margin-top: 6px;
+}
+article :deep(li::marker) {
+  color: var(--smoke-shadow);
+  font-weight: 900;
+}
+article :deep(.note) {
+  font-size: 14px;
+  line-height: 1.7;
+}
+article :deep(.two) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 24px 32px;
+}
+article :deep(.hint) {
+  padding: 18px 22px 20px;
+  border-radius: 22px;
+  background: var(--gold-pale);
+}
+article :deep(.hint > p) {
+  margin-bottom: 8px;
+  font-weight: 900;
+}
+article :deep(.table) {
+  overflow-x: auto;
+}
+article :deep(table) {
+  width: 100%;
+  border-top: 2px solid var(--ink);
+  border-collapse: collapse;
+  text-align: left;
+}
+article :deep(:is(th, td)) {
+  padding: 11px 12px 11px 4px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+article :deep(th) {
+  font-weight: 900;
+  white-space: nowrap;
+}
+article :deep(thead th) {
+  background: var(--smoke);
+  padding-left: 12px;
+}
+article :deep(thead + tbody td) {
+  padding-left: 12px;
+}
+/* 短い項目名を途中で折り返さない */
+article :deep(td:first-child) {
+  min-width: 7em;
+}
+article :deep(ul.list) {
+  gap: 0;
+  padding: 0;
+  border-top: 2px solid var(--ink);
+  list-style: none;
+}
+article :deep(ul.list > li) {
+  padding: 14px 4px 16px;
+  border-bottom: 1px solid var(--line);
+}
+article :deep(ul.list h3),
+article :deep(ul.list p) {
+  margin: 0;
+}
+article :deep(a) {
+  font-weight: 700;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+article :deep(.faq) {
+  border-top: 2px solid var(--ink);
+}
+article :deep(details) {
+  border-bottom: 1px solid var(--line);
+}
+article :deep(summary) {
+  padding: 14px 4px;
+  font-weight: 900;
+  cursor: pointer;
+}
+article :deep(details p) {
+  padding: 0 4px 18px 22px;
+}
+</style>
