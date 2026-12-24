@@ -1,0 +1,60 @@
+/* トップページ（ランプ）の配色と文字 */
+.lamp-home {
+  --ground: #f4745a;
+  --ink: #17302b;
+  --smoke: #bfe9d6;
+  --smoke-shadow: #d9563d;
+  --gold: #f2b738;
+  --gold-hover: #ffca55;
+  --hot: #a8200d;
+  --palace: #e8634a;
+  --palace-window: #f9a27c;
+  --star: #ffe3a0;
+
+  width: 100%;
+  overflow: clip;
+  background: var(--ground);
+  color: var(--ink);
+  font-family:
+    "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans",
+    "Yu Gothic", sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.lamp-home :is(a, button):focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.lamp-home section[aria-label="つぎに終わる商品"] :focus-visible {
+  outline-color: #fff;
+}
+
+/* 画面の外側に出る部品（登録ダイアログなど）の配色。.dark より優先する */
+html.theme-lamp {
+  --background: 0 0% 100%;
+  --foreground: 168 35% 14%;
+  --card: 0 0% 100%;
+  --card-foreground: 168 35% 14%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 168 35% 14%;
+  --primary: 168 35% 14%;
+  --primary-foreground: 0 0% 100%;
+  --muted: 153 30% 92%;
+  --muted-foreground: 168 15% 35%;
+  --accent: 153 49% 83%;
+  --accent-foreground: 168 35% 14%;
+  --border: 157 15% 76%;
+  --input: 157 15% 70%;
+  --ring: 41 88% 58%;
+  --destructive: 7 86% 35%;
+  --radius: 1.25rem;
+  background: #f4745a;
+}
+html.theme-lamp body {
+  background: none;
+}
+html.theme-lamp [role="alertdialog"] {
+  font-family:
+    "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans",
+    "Yu Gothic", sans-serif;
+}

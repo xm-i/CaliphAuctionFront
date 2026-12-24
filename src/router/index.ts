@@ -7,6 +7,8 @@ const routes: Array<RouteRecordRaw> = [
     path: "/",
     name: "home",
     component: HomeView,
+    // 専用のヘッダーとフッターを持つ
+    meta: { blankLayout: true },
   },
   {
     path: "/signin",

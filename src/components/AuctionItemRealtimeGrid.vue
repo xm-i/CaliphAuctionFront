@@ -1,18 +1,7 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from "vue";
-import type { SearchItemDto } from "@/api/auction";
-import {
-  searchAuctions,
-  type SearchResponse,
-  getAuctionItem,
-  AuctionStatus,
-} from "@/api/auction";
+import { searchAuctions, type SearchResponse } from "@/api/auction";
 import AuctionItemCard from "@/components/AuctionItemCard.vue";
-import {
-  auctionHub,
-  type BidUpdateDto,
-  type AuctionClosedDto,
-} from "@/realtime/auctionHub";
+import { useRealtimeAuctionItems } from "@/composables/useRealtimeAuctionItems";
 
 const props = withDefaults(
   defineProps<{
@@ -30,178 +19,14 @@ const props = withDefaults(
   }
 );
 
-const items = ref<SearchItemDto[]>([]);
-const loading = ref(false);
-const error = ref<string | null>(null);
-const lastUpdated = ref<Date | null>(null);
-
-const removalTimers = new Map<number, number>();
-
-let refilling = false;
-
-function scheduleRemovalIfEnded() {
-  var endedItems = items.value.filter(
-    (x) => x.status == AuctionStatus.Ended && !removalTimers.has(x.id)
-  );
-
-  const handle = window.setTimeout(() => {
-    for (var item of endedItems) {
-      removalTimers.delete(item.id);
-    }
-
-    removeItemAndRefill(endedItems);
-  }, 20_000);
-  for (var item of endedItems) {
-    removalTimers.set(item.id, handle);
-  }
-}
-
-function removeItemAndRefill(endedItems: SearchItemDto[]) {
-  for (const item of endedItems) {
-    const index = items.value.findIndex((x) => x.id === item.id);
-    if (index >= 0) {
-      items.value.splice(index, 1);
-    }
-  }
-  doRefill();
-}
-
-async function doRefill() {
-  if (refilling) {
-    return;
-  }
-  if (props.maxCount !== null && items.value.length >= props.maxCount) {
-    return;
-  }
-  refilling = true;
-  try {
-    const res = await props.fetchFn();
-    const existingIds = new Set(items.value.map((x) => x.id));
-    const capacityLeft =
-      props.maxCount === null ? Infinity : props.maxCount - items.value.length;
-    if (capacityLeft <= 0) {
-      return;
-    }
-    const toAdd: SearchItemDto[] = [];
-    for (const it of res.items) {
-      if (existingIds.has(it.id)) {
-        continue;
-      }
-      toAdd.push(it);
-      if (toAdd.length >= capacityLeft) {
-        break;
-      }
-    }
-    if (toAdd.length > 0) {
-      items.value.push(...toAdd);
-      void syncVisibleItems();
-    }
-  } finally {
-    refilling = false;
-  }
-}
-
-function clearAllRemovalTimers() {
-  removalTimers.forEach((h) => window.clearTimeout(h));
-  removalTimers.clear();
-}
-
-async function load() {
-  loading.value = true;
-  error.value = null;
-  try {
-    const res = await props.fetchFn();
-    items.value = res.items;
-    lastUpdated.value = new Date();
-  } catch {
-    error.value = "取得に失敗しました";
-  } finally {
-    loading.value = false;
-  }
-}
-
-let unbindUpdate: (() => void) | null = null;
-let unbindClosed: (() => void) | null = null;
-let unbindResync: (() => void) | null = null;
-let unmounted = false;
-
-async function refreshItem(id: number) {
-  const index = items.value.findIndex((x) => x.id === id);
-  if (index < 0) {
-    return;
-  }
-  const current = items.value[index];
-  if (current?.status === AuctionStatus.Ended) {
-    return;
-  }
-  const fresh = await getAuctionItem(id);
-  const updated = { ...items.value[index] };
-  updated.currentPrice = fresh.currentPrice;
-  updated.endTime = fresh.endTime;
-  updated.currentHighestBidUserId = fresh.currentHighestBidUserId;
-  updated.currentHighestBidUserName = fresh.currentHighestBidUserName;
-  updated.status = fresh.status;
-  items.value.splice(index, 1, updated);
-
-  scheduleRemovalIfEnded();
-}
-
-function attachHubHandlers() {
-  unbindUpdate = auctionHub.onBidUpdate((dto: BidUpdateDto) => {
-    const index = items.value.findIndex((x) => x.id === dto.auctionItemId);
-    if (index < 0) {
-      return;
-    }
-    const updated = { ...items.value[index] };
-    updated.currentPrice = dto.currentPrice;
-    updated.endTime = new Date(dto.endTime);
-    updated.currentHighestBidUserId = dto.currentHighestBidUserId;
-    updated.currentHighestBidUserName = dto.currentHighestBidUserName;
-    items.value.splice(index, 1, updated);
+const { items, loading, error, reloadAll, refreshItem } =
+  useRealtimeAuctionItems({
+    fetchFn: () => props.fetchFn(),
+    maxCount: () => props.maxCount,
   });
-
-  unbindClosed = auctionHub.onAuctionClosed(
-    async (closed: AuctionClosedDto) => {
-      await refreshItem(closed.auctionItemId);
-    }
-  );
-
-  unbindResync = auctionHub.onResync(() => void reloadAll());
-}
-
-function detachHubHandlers() {
-  if (unbindUpdate) unbindUpdate();
-  if (unbindClosed) unbindClosed();
-  if (unbindResync) unbindResync();
-  unbindUpdate = null;
-  unbindClosed = null;
-  unbindResync = null;
-}
 
 async function onRefresh(id: number) {
   await refreshItem(id);
-}
-
-onMounted(async () => {
-  attachHubHandlers();
-  await reloadAll();
-});
-
-onUnmounted(() => {
-  unmounted = true;
-  detachHubHandlers();
-  clearAllRemovalTimers();
-});
-
-async function syncVisibleItems() {
-  // 画面を離れた後に取得が終わった場合、移動先の購読を上書きしない
-  if (unmounted) return;
-  await auctionHub.setVisibleItems(items.value.map((x) => x.id));
-}
-
-async function reloadAll() {
-  await load();
-  await syncVisibleItems();
 }
 
 defineExpose({ reload: reloadAll });

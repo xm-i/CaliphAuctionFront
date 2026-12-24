@@ -69,6 +69,9 @@ const onSubmit = handleSubmit(async (values) => {
 <template>
   <div class="max-w-2xl mx-auto p-6 space-y-8">
     <form class="space-y-6" @submit.prevent="onSubmit">
+      <p class="text-sm">
+        普段お使いのメールアドレスやパスワードは入力しないでください。
+      </p>
       <div>
         <Label for="email">メールアドレス</Label>
         <Input
