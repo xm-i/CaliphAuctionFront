@@ -49,7 +49,7 @@ export function useRecentBids(items: Ref<SearchItemDto[]>, limit: number) {
           ? []
           : d.value.bidHistories.map((h) =>
               toBid(d.value, {
-                userId: Number(h.userId),
+                userId: h.userId,
                 userName: h.username,
                 price: h.bidAmount,
                 time: new Date(h.bidTime).getTime(),

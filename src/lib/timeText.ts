@@ -39,3 +39,16 @@ export function agoText(elapsedSeconds: number): string {
   if (seconds < 3600) return `${Math.floor(seconds / 60)}分前`;
   return `${Math.floor(seconds / 3600)}時間前`;
 }
+
+/** 入札の時刻。1日以内は「3分前」、それより前は「12/24 3:27」 */
+export function bidTimeText(time: Date, nowMs: number): string {
+  const elapsed = (nowMs - time.getTime()) / 1000;
+  if (elapsed < 86400) return agoText(elapsed);
+  return shortDateTime(time);
+}
+
+/** 「12/24 3:27」 */
+export function shortDateTime(time: Date): string {
+  const minutes = String(time.getMinutes()).padStart(2, "0");
+  return `${time.getMonth() + 1}/${time.getDate()} ${time.getHours()}:${minutes}`;
+}

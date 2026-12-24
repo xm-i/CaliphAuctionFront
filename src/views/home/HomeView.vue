@@ -1,23 +1,20 @@
 <script lang="ts" setup>
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, watch } from "vue";
 import { useMediaQuery } from "@vueuse/core";
 import { AuctionStatus, searchAuctions } from "@/api/auction";
-import PreRegisterModal from "@/components/PreRegisterModal.vue";
 import CampaignCarpet from "@/components/home/CampaignCarpet.vue";
 import CategoryBand from "@/components/home/CategoryBand.vue";
-import LampFooter from "@/components/home/LampFooter.vue";
-import LampHeader from "@/components/home/LampHeader.vue";
 import LampScene from "@/components/home/LampScene.vue";
 import LampSceneCompact from "@/components/home/LampSceneCompact.vue";
-import LeadBand from "@/components/home/LeadBand.vue";
 import RecentBids from "@/components/home/RecentBids.vue";
-import { genieLine } from "@/components/home/genie";
+import BidBand from "@/components/lamp/BidBand.vue";
+import LampLayout from "@/components/lamp/LampLayout.vue";
+import { genieLine, type GenieLine } from "@/components/lamp/genie";
 import { useAuth } from "@/composables/useAuth";
+import { useOvertaken } from "@/composables/useOvertaken";
 import { useRealtimeAuctionItems } from "@/composables/useRealtimeAuctionItems";
 import { useRecentBids } from "@/composables/useRecentBids";
 import { useServerNow } from "@/composables/useServerNow";
-import { usePointsBalanceStore } from "@/stores/pointsBalance";
-import "@/components/home/lamp.css";
 
 // ランプの口に1つ、けむりの上に9つ
 const ITEM_COUNT = 10;
@@ -28,7 +25,6 @@ const RECENT_BID_COUNT = 6;
 const RECENT_BID_SEEDS = 4;
 
 const { isAuthenticated, user } = useAuth();
-const pointsStore = usePointsBalanceStore();
 const isWide = useMediaQuery("(min-width: 1200px)");
 const now = useServerNow();
 
@@ -56,25 +52,25 @@ const isLeadHighest = computed(
     user.value.id === lead.value?.currentHighestBidUserId,
 );
 
-// 自分が最高入札者だった商品で、ほかの人に抜かれたか
-const overtaken = ref(false);
-watch(
-  () => [lead.value?.id, isLeadHighest.value] as const,
-  ([id, highest], [oldId, wasHighest]) => {
-    overtaken.value =
-      id === oldId && !highest && (wasHighest || overtaken.value);
-  },
+const overtaken = useOvertaken(
+  () => lead.value?.id,
+  () => isLeadHighest.value,
 );
 
-const genie = computed(() =>
-  genieLine({
-    leadName: lead.value?.name ?? null,
-    remainingSeconds: leadSeconds.value ?? 0,
-    ended: leadEnded.value,
-    isHighest: isLeadHighest.value,
-    overtaken: overtaken.value,
-  }),
-);
+const genie = computed<GenieLine>(() => {
+  if (!lead.value) {
+    return { mood: "normal", lines: ["つぎの商品を", "準備しているよ"] };
+  }
+  return genieLine(
+    {
+      remainingSeconds: leadSeconds.value ?? 0,
+      ended: leadEnded.value,
+      isHighest: isLeadHighest.value,
+      overtaken: overtaken.value,
+    },
+    ["つぎは", lead.value.name, "を吸い込むよ"],
+  );
+});
 
 // 残り時間がなくなった商品は、終了したのか延長されたのかを確かめる
 const checkedEndTimes = new Map<number, number>();
@@ -106,11 +102,6 @@ watch(
   },
 );
 
-const showPreRegister = ref(false);
-function join() {
-  showPreRegister.value = true;
-}
-
 const sceneProps = computed(() => ({
   lead: lead.value,
   leadSeconds: leadSeconds.value,
@@ -120,86 +111,65 @@ const sceneProps = computed(() => ({
   guest: !isAuthenticated.value,
   genie: genie.value,
 }));
-
-// 登録ダイアログなど、画面の外側に出る部品にも配色を効かせる
-onMounted(() => document.documentElement.classList.add("theme-lamp"));
-onUnmounted(() => document.documentElement.classList.remove("theme-lamp"));
 </script>
 
 <template>
-  <div class="lamp-home">
-    <LampHeader @join="join" />
-    <main>
-      <component
-        :is="isWide ? LampScene : LampSceneCompact"
-        v-bind="sceneProps"
-        @join="join"
-        @refresh="refresh"
-      >
-        <template #band>
-          <LeadBand
-            v-if="lead"
-            :key="lead.id"
-            :lead="lead"
-            :checking="(leadSeconds ?? 0) < 0"
-            :is-highest="isLeadHighest"
-            @join="join"
-            @refresh="refresh"
-          />
-          <div v-else class="lamp-status">
-            <template v-if="error">
-              {{ error }}
-              <button type="button" @click="reloadAll">もう一度読み込む</button>
-            </template>
-            <template v-else-if="loading">読み込み中…</template>
-            <template v-else>現在出品されている商品はありません</template>
-          </div>
-        </template>
-      </component>
-      <CategoryBand />
-      <section class="lamp-live">
-        <div class="lamp-live-inner">
-          <CampaignCarpet
-            class="live-campaign"
-            :guest="!isAuthenticated"
-            @join="join"
-          />
-          <RecentBids class="live-bids" :bids="bids" :now="now" />
+  <LampLayout v-slot="{ join }">
+    <component
+      :is="isWide ? LampScene : LampSceneCompact"
+      v-bind="sceneProps"
+      @join="join"
+      @refresh="refresh"
+    >
+      <template #band>
+        <BidBand
+          v-if="lead"
+          :key="lead.id"
+          :item="lead"
+          :checking="(leadSeconds ?? 0) < 0"
+          :is-highest="isLeadHighest"
+          @join="join"
+          @refresh="refresh"
+        >
+          <template #what="{ ended }">
+            <span class="caption">{{
+              ended ? "吸い込まれたのは" : "つぎに吸い込まれるのは"
+            }}</span>
+            <router-link :to="`/auction/${lead.id}`" class="name">{{
+              lead.name
+            }}</router-link>
+          </template>
+          <template #won>
+            <router-link :to="`/auction/${lead.id}`" class="action gold"
+              >落札した商品を見る</router-link
+            >
+          </template>
+        </BidBand>
+        <div v-else class="lamp-status">
+          <template v-if="error">
+            {{ error }}
+            <button type="button" @click="reloadAll">もう一度読み込む</button>
+          </template>
+          <template v-else-if="loading">読み込み中…</template>
+          <template v-else>現在出品されている商品はありません</template>
         </div>
-      </section>
-    </main>
-    <LampFooter />
-    <PreRegisterModal
-      :open="showPreRegister"
-      @update:open="showPreRegister = $event"
-      @registered="pointsStore.updateBalanceFromApi()"
-    />
-  </div>
+      </template>
+    </component>
+    <CategoryBand />
+    <section class="lamp-live">
+      <div class="lamp-live-inner">
+        <CampaignCarpet
+          class="live-campaign"
+          :guest="!isAuthenticated"
+          @join="join"
+        />
+        <RecentBids class="live-bids" :bids="bids" :now="now" />
+      </div>
+    </section>
+  </LampLayout>
 </template>
 
 <style scoped>
-.lamp-status {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 12px 24px;
-  min-height: 148px;
-  padding: 24px 16px;
-  background: var(--ink);
-  color: #fff;
-  font-size: 20px;
-  font-weight: 700;
-}
-.lamp-status button {
-  min-height: 48px;
-  padding: 4px 24px;
-  border-radius: 24px;
-  background: var(--gold);
-  color: var(--ink);
-  font-weight: 900;
-}
 .lamp-live {
   padding: 52px clamp(16px, 2.4vw, 32px) 60px;
   background: #fff;

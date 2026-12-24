@@ -42,8 +42,7 @@ export async function searchAuctions(
 
 // 詳細DTO・API
 export type BidHistoryDto = {
-  id: number;
-  userId?: string;
+  userId: number;
   username: string;
   bidAmount: number;
   bidTime: Date;

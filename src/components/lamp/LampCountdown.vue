@@ -15,7 +15,9 @@ const isBig = computed(() => parts.value.length === 1);
 <template>
   <div class="countdown" role="timer">
     <template v-if="ended">
-      <span class="ended">ランプの<br />なかへ</span>
+      <span class="ended"
+        ><slot name="ended">ランプの<br />なかへ</slot></span
+      >
     </template>
     <template v-else-if="seconds !== null">
       <span class="label">あと</span>
@@ -40,7 +42,7 @@ const isBig = computed(() => parts.value.length === 1);
   line-height: 1.3;
 }
 .time {
-  font-size: 40px;
+  font-size: var(--count-long, 40px);
   line-height: 1.1;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
@@ -60,7 +62,7 @@ const isBig = computed(() => parts.value.length === 1);
   font-size: 24px;
 }
 .ended {
-  font-size: 30px;
+  font-size: var(--count-ended, 30px);
   line-height: 1.3;
 }
 </style>

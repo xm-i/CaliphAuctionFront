@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { GENIE_IMAGES, type GenieLine } from "./genie";
 
-/** 魔人と吹き出し。未登録の人には新規登録キャンペーンを案内する */
-defineProps<{ guest: boolean; line: GenieLine }>();
+/** 魔人と吹き出し。campaign では、せりふのかわりに新規登録キャンペーンを案内する */
+defineProps<{ campaign: boolean; line: GenieLine }>();
 const emit = defineEmits<{ (e: "join"): void }>();
 </script>
 
 <template>
   <div class="genie">
-    <div v-if="guest" class="bubble campaign">
+    <div v-if="campaign" class="bubble campaign">
       <span class="small">いま新規登録すると</span>
       <span class="points">5,000<span class="unit">ポイント</span></span>
       <span class="small">無料プレゼント！</span>
@@ -23,7 +23,11 @@ const emit = defineEmits<{ (e: "join"): void }>();
         <path d="M 0 0 L 24 15 L 0 24 Z" fill="#fff" />
       </svg>
     </div>
-    <div v-else class="bubble say" aria-live="polite">
+    <div
+      v-else-if="line.lines.length > 0"
+      class="bubble say"
+      aria-live="polite"
+    >
       <span v-for="(text, i) in line.lines" :key="i">{{ text }}</span>
       <svg
         class="tail"
@@ -92,7 +96,7 @@ const emit = defineEmits<{ (e: "join"): void }>();
 }
 .say {
   max-width: 236px;
-  margin-top: 26px;
+  margin-top: var(--say-top, 26px);
   padding: 14px 20px;
   border-radius: 22px;
   font-size: 19px;

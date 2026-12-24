@@ -12,8 +12,6 @@ export const GENIE_IMAGES: Record<GenieMood, string> = {
 };
 
 export type GenieSituation = {
-  /** つぎに終わる商品の名前。商品がなければ null */
-  leadName: string | null;
   remainingSeconds: number;
   ended: boolean;
   isHighest: boolean;
@@ -23,11 +21,8 @@ export type GenieSituation = {
 
 export type GenieLine = { mood: GenieMood; lines: string[] };
 
-/** 魔人の表情とせりふ */
-export function genieLine(s: GenieSituation): GenieLine {
-  if (s.leadName === null) {
-    return { mood: "normal", lines: ["つぎの商品を", "準備しているよ"] };
-  }
+/** 魔人の表情とせりふ。何も起きていないときは idle を話す */
+export function genieLine(s: GenieSituation, idle: string[]): GenieLine {
   if (s.ended) {
     return s.isHighest
       ? { mood: "smiling", lines: ["おめでとう！", "きみのものだよ"] }
@@ -39,9 +34,10 @@ export function genieLine(s: GenieSituation): GenieLine {
       lines: ["いまは、きみが1位。", "このまま待ってみる？"],
     };
   }
-  if (s.overtaken) return { mood: "normal", lines: ["あっ、抜かれちゃった！"] };
+  if (s.overtaken)
+    return { mood: "normal", lines: ["あっ、", "抜かれちゃった！"] };
   if (s.remainingSeconds <= 10) {
     return { mood: "pray", lines: ["もうすぐ", "吸い込んじゃうよ"] };
   }
-  return { mood: "smiling", lines: ["つぎは", s.leadName, "を吸い込むよ"] };
+  return { mood: "smiling", lines: idle };
 }

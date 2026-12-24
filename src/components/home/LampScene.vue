@@ -3,9 +3,9 @@ import { computed, ref } from "vue";
 import { useElementSize } from "@vueuse/core";
 import type { SearchItemDto } from "@/api/auction";
 import lampImage from "@/assets/home/lamp.png";
-import type { GenieLine } from "./genie";
-import GenieBubble from "./GenieBubble.vue";
-import LampCountdown from "./LampCountdown.vue";
+import type { GenieLine } from "@/components/lamp/genie";
+import GenieBubble from "@/components/lamp/GenieBubble.vue";
+import LampCountdown from "@/components/lamp/LampCountdown.vue";
 import LampLead from "./LampLead.vue";
 import LampQueue, { type QueueSlot } from "./LampQueue.vue";
 import {
@@ -13,7 +13,7 @@ import {
   PALACE_PATH,
   PALACE_WINDOW_PATH,
   STAR_PATH,
-} from "./lampShapes";
+} from "@/components/lamp/lampShapes";
 
 /** PC 幅のシーン。幅 1360 の座標で組み、狭い画面では全体を縮める。入札の帯（band スロット）は下に置く */
 defineProps<{
@@ -89,7 +89,7 @@ const scale = computed(() =>
         <h1>0秒になったら、<br />ランプのなか。</h1>
         <GenieBubble
           class="genie-place"
-          :guest="guest"
+          :campaign="guest"
           :line="genie"
           @join="emit('join')"
         />

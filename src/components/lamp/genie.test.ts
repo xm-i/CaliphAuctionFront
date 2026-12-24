@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { genieLine } from "@/components/home/genie";
+import { genieLine } from "@/components/lamp/genie";
 
 const base = {
-  leadName: "iPhone 16e",
   remainingSeconds: 30,
   ended: false,
   isHighest: false,
@@ -11,7 +10,7 @@ const base = {
 
 describe("genieLine", () => {
   it.each([
-    ["つぎの商品", {}, "つぎはiPhone 16eを吸い込むよ", "smiling"],
+    ["何も起きていない", {}, "ふだんのせりふ", "smiling"],
     ["残り10秒", { remainingSeconds: 10 }, "もうすぐ吸い込んじゃうよ", "pray"],
     [
       "自分が最高",
@@ -32,9 +31,8 @@ describe("genieLine", () => {
       "おめでとう！きみのものだよ",
       "smiling",
     ],
-    ["商品なし", { leadName: null }, "つぎの商品を準備しているよ", "normal"],
   ])("%s", (_, situation, text, mood) => {
-    const line = genieLine({ ...base, ...situation });
+    const line = genieLine({ ...base, ...situation }, ["ふだんの", "せりふ"]);
     expect(line.lines.join("")).toBe(text);
     expect(line.mood).toBe(mood);
   });

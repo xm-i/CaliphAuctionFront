@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agoText, remainingText } from "@/lib/timeText";
+import { agoText, remainingText, bidTimeText } from "@/lib/timeText";
 
 describe("remainingText", () => {
   it.each([
@@ -26,5 +26,13 @@ describe("agoText", () => {
     [7300, "2時間前"],
   ])("%d秒 → %s", (seconds, expected) => {
     expect(agoText(seconds)).toBe(expected);
+  });
+});
+
+describe("bidTimeText", () => {
+  it("1日以内は経過時間、それより前は日時で出す", () => {
+    const time = new Date(2026, 0, 5, 3, 7);
+    expect(bidTimeText(time, time.getTime() + 180_000)).toBe("3分前");
+    expect(bidTimeText(time, time.getTime() + 86_400_000)).toBe("1/5 3:07");
   });
 });

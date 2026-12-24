@@ -1,68 +1,93 @@
 <script setup lang="ts">
-import type { SearchItemDto } from "@/api/auction";
+import { computed, onUnmounted, ref, watch } from "vue";
+import { AuctionStatus, type SearchItemDto } from "@/api/auction";
 import { usePlaceBid } from "@/composables/usePlaceBid";
 
+/**
+ * 入札の帯。左に what、まんなかに価格、右に入札ボタン。
+ * caption で価格の上の1行を、won で落札した人に出すボタンを差し替えられる
+ */
 const props = defineProps<{
-  lead: SearchItemDto;
+  item: Pick<
+    SearchItemDto,
+    | "id"
+    | "currentPrice"
+    | "bidIncrement"
+    | "bidPointCost"
+    | "currentHighestBidUserId"
+    | "currentHighestBidUserName"
+    | "status"
+  >;
   /** 最新の状態を確認している間は true */
   checking: boolean;
   isHighest: boolean;
+  /** 入札が入ったら価格を光らせる */
+  flash?: boolean;
 }>();
 
 const emit = defineEmits<{
   (e: "join"): void;
+  (e: "placed"): void;
   (e: "refresh", id: number): void;
 }>();
 
 const { state, nextAmount, place } = usePlaceBid(
   () => ({
-    auctionItemId: props.lead.id,
-    currentPrice: props.lead.currentPrice,
-    bidIncrement: props.lead.bidIncrement,
-    bidPointCost: props.lead.bidPointCost,
-    highestBidUserId: props.lead.currentHighestBidUserId,
-    status: props.lead.status,
+    auctionItemId: props.item.id,
+    currentPrice: props.item.currentPrice,
+    bidIncrement: props.item.bidIncrement,
+    bidPointCost: props.item.bidPointCost,
+    highestBidUserId: props.item.currentHighestBidUserId,
+    status: props.item.status,
     loading: props.checking,
   }),
   {
     onGuest: () => emit("join"),
-    onFailed: () => emit("refresh", props.lead.id),
+    onPlaced: () => emit("placed"),
+    onFailed: () => emit("refresh", props.item.id),
   },
 );
+
+const ended = computed(() => state.value === "ended");
+
+const flashing = ref(false);
+let flashTimer: number | undefined;
+watch(
+  () => props.item.currentPrice,
+  (price, old) => {
+    if (!props.flash || price <= old) return;
+    flashing.value = true;
+    window.clearTimeout(flashTimer);
+    flashTimer = window.setTimeout(() => (flashing.value = false), 700);
+  },
+);
+onUnmounted(() => window.clearTimeout(flashTimer));
 </script>
 
 <template>
-  <section class="band" aria-label="つぎに終わる商品">
+  <section class="band" aria-label="入札">
     <div class="inner">
-      <div class="what">
-        <span class="caption">{{
-          state === "ended" ? "吸い込まれたのは" : "つぎに吸い込まれるのは"
-        }}</span>
-        <router-link :to="`/auction/${lead.id}`" class="name">{{
-          lead.name
-        }}</router-link>
-      </div>
+      <div class="what"><slot name="what" :ended="ended" /></div>
       <div class="now">
-        <span class="caption">
-          <template v-if="lead.currentHighestBidUserName"
-            >{{ state === "ended" ? "落札者" : "最高入札者" }}　{{
-              isHighest ? "あなた" : `${lead.currentHighestBidUserName} さん`
-            }}</template
-          >
-          <template v-else>まだ入札がありません</template>
-        </span>
-        <span class="price"
-          >{{ lead.currentPrice.toLocaleString()
+        <span class="caption"
+          ><slot name="caption" :ended="ended"
+            ><template v-if="item.currentHighestBidUserName"
+              >{{ ended ? "落札者" : "最高入札者" }}　{{
+                isHighest ? "あなた" : `${item.currentHighestBidUserName} さん`
+              }}</template
+            ><template v-else>まだ入札がありません</template></slot
+          ></span
+        >
+        <span class="price" :class="{ flashing }" aria-live="polite"
+          >{{ item.currentPrice.toLocaleString()
           }}<span class="yen">円</span></span
         >
       </div>
-      <router-link
-        v-if="state === 'ended' && isHighest"
-        :to="`/auction/${lead.id}`"
-        class="action gold"
-        >落札した商品を見る</router-link
+      <span v-if="item.status === AuctionStatus.Preparing" class="action"
+        >準備中です</span
       >
-      <span v-else-if="state === 'ended'" class="action">終了しました</span>
+      <slot v-else-if="ended && isHighest" name="won" />
+      <span v-else-if="ended" class="action">終了しました</span>
       <span v-else-if="state === 'highest'" class="action"
         >最高入札者はあなたです</span
       >
@@ -71,7 +96,7 @@ const { state, nextAmount, place } = usePlaceBid(
         to="/mypage/charge"
         class="action gold"
         >ポイントを買い足す<span class="cost"
-          >入札には{{ lead.bidPointCost }}ポイント必要です</span
+          >入札には{{ item.bidPointCost }}ポイント必要です</span
         ></router-link
       >
       <button
@@ -82,7 +107,7 @@ const { state, nextAmount, place } = usePlaceBid(
         @click="place"
       >
         {{ nextAmount.toLocaleString() }}円で入札する<span class="cost"
-          >{{ lead.bidPointCost }}ポイント使います</span
+          >{{ item.bidPointCost }}ポイント使います</span
         >
       </button>
     </div>
@@ -92,6 +117,7 @@ const { state, nextAmount, place } = usePlaceBid(
 <style scoped>
 .band {
   position: relative;
+  --focus: #fff;
   padding: 30px clamp(16px, 2.4vw, 32px) 34px;
   background: var(--ink);
   color: #fff;
@@ -119,10 +145,11 @@ const { state, nextAmount, place } = usePlaceBid(
 .now {
   flex: 1 1 260px;
 }
-.caption {
+.caption,
+.what :slotted(.caption) {
   font-size: 15px;
 }
-.name {
+.what :slotted(.name) {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -131,7 +158,7 @@ const { state, nextAmount, place } = usePlaceBid(
   font-weight: 900;
   line-height: 1.3;
 }
-.name:hover {
+.what :slotted(a.name:hover) {
   text-decoration: underline;
 }
 .price {
@@ -140,10 +167,14 @@ const { state, nextAmount, place } = usePlaceBid(
   line-height: 1.1;
   letter-spacing: -0.03em;
 }
+.price.flashing {
+  color: var(--gold);
+}
 .yen {
   font-size: 24px;
 }
-.action {
+.action,
+.inner > :slotted(.action) {
   flex: 1 1 320px;
   display: flex;
   flex-direction: column;
@@ -156,12 +187,14 @@ const { state, nextAmount, place } = usePlaceBid(
   font-weight: 900;
   line-height: 1.35;
 }
-.gold {
+.gold,
+.inner > :slotted(.gold) {
   background: var(--gold);
   color: var(--ink);
   font-size: 24px;
 }
-.gold:hover {
+.gold:hover,
+.inner > :slotted(.gold:hover) {
   background: var(--gold-hover);
 }
 .gold:disabled {

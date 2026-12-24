@@ -2,13 +2,17 @@
 import { computed, ref } from "vue";
 import { useElementSize } from "@vueuse/core";
 import type { SearchItemDto } from "@/api/auction";
-import lampImage from "@/assets/home/lamp.png";
-import type { GenieLine } from "./genie";
-import GenieBubble from "./GenieBubble.vue";
-import LampCountdown from "./LampCountdown.vue";
+import type { GenieLine } from "@/components/lamp/genie";
+import GenieBubble from "@/components/lamp/GenieBubble.vue";
+import LampCountdown from "@/components/lamp/LampCountdown.vue";
+import LampMouth from "@/components/lamp/LampMouth.vue";
 import LampLead from "./LampLead.vue";
 import LampQueue, { type QueueSlot } from "./LampQueue.vue";
-import { MOON_PATH, PALACE_PATH, PALACE_WINDOW_PATH } from "./lampShapes";
+import {
+  MOON_PATH,
+  PALACE_PATH,
+  PALACE_WINDOW_PATH,
+} from "@/components/lamp/lampShapes";
 import { compactSmokePath } from "./compactSmoke";
 
 /**
@@ -93,29 +97,18 @@ const slots = computed<QueueSlot[]>(() => {
       <h1>0秒になったら、<br />ランプのなか。</h1>
       <GenieBubble
         class="genie-place"
-        :guest="guest"
+        :campaign="guest"
         :line="genie"
         @join="emit('join')"
       />
     </div>
 
-    <div class="mouth">
-      <div class="rising" />
-      <div class="left">
+    <LampMouth>
+      <template #count>
         <LampCountdown :seconds="leadSeconds" :ended="leadEnded" />
-        <img :src="lampImage" alt="" class="lamp" />
-      </div>
-      <div class="lead-place">
-        <!-- ランプの口へ細くなるけむり。商品が吸い込まれたあとに見える -->
-        <svg class="wisp" viewBox="0 0 100 100" aria-hidden="true">
-          <path
-            d="M 0 71 C 28 68 34 40 66 40 H 84 L 88 80 L 64 96 C 44 92 30 75 0 71 Z"
-            fill="var(--smoke)"
-          />
-        </svg>
-        <LampLead :lead="lead" />
-      </div>
-    </div>
+      </template>
+      <template #picture><LampLead :lead="lead" /></template>
+    </LampMouth>
 
     <slot name="band" />
 
@@ -150,14 +143,8 @@ const slots = computed<QueueSlot[]>(() => {
   overflow: clip;
 }
 .sky,
-.mouth,
 .trail {
   position: relative;
-}
-.mouth,
-.trail {
-  max-width: 760px;
-  margin: 0 auto;
 }
 .sky {
   padding: 4px clamp(16px, 2.4vw, 32px) 0;
@@ -193,53 +180,9 @@ h1 {
   --points: 40px;
   gap: 18px;
 }
-.mouth {
-  --lead: clamp(160px, 46vw, 330px);
-  --edge: 18px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  gap: 4px;
-  padding: 26px var(--edge) 26px 12px;
-}
-/* 帯のうしろを通って、つぎの段へつながるけむり */
-.rising {
-  position: absolute;
-  right: 10px;
-  bottom: 0;
-  width: 132px;
-  height: 60%;
-  border-radius: 66px 66px 0 0;
-  background: var(--smoke);
-}
-.left {
-  position: relative;
-  flex: 0 1 calc(var(--lead) * 0.86 + 34px);
-  min-width: 0;
-  height: var(--lead);
-  --count: clamp(72px, 20vw, 92px);
-}
-.lamp {
-  position: absolute;
-  left: 0;
-  right: -4px;
-  /* 口の高さを商品の円のまんなかに合わせる */
-  top: 55%;
-  width: calc(100% + 12px);
-  max-width: none;
-}
-.lead-place {
-  position: relative;
-  flex: none;
-  width: var(--lead);
-  height: var(--lead);
-  --lead-ring: 7px;
-}
-.wisp {
-  position: absolute;
-  inset: 0;
-}
 .trail {
+  max-width: 760px;
+  margin: 0 auto;
   --row: 156px;
   --photo: clamp(70px, 20.5vw, 132px);
   --left-size: clamp(15px, 4.1vw, 18px);
@@ -272,12 +215,6 @@ h1 {
   }
 }
 @media (min-width: 600px) {
-  .rising {
-    right: 24px;
-  }
-  .mouth {
-    --edge: 34px;
-  }
   .genie-place {
     --majin: 140px;
     --bubble: 270px;

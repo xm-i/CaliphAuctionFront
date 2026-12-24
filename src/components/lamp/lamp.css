@@ -1,5 +1,5 @@
-/* トップページ（ランプ）の配色と文字 */
-.lamp-home {
+/* 「ランプ」デザインの配色と文字 */
+.lamp-page {
   --ground: #f4745a;
   --ink: #17302b;
   --smoke: #bfe9d6;
@@ -21,12 +21,36 @@
   font-size: 16px;
   line-height: 1.6;
 }
-.lamp-home :is(a, button):focus-visible {
-  outline: 3px solid var(--ink);
+.lamp-page :is(a, button):focus-visible {
+  outline: 3px solid var(--focus, var(--ink));
   outline-offset: 3px;
 }
-.lamp-home section[aria-label="つぎに終わる商品"] :focus-visible {
-  outline-color: #fff;
+
+/* 入札の帯のかわりに出す、読み込み中や失敗の表示 */
+.lamp-status {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 24px;
+  min-height: 148px;
+  padding: 24px 16px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+  --focus: #fff;
+}
+.lamp-status :is(a, button) {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 4px 24px;
+  border-radius: 24px;
+  background: var(--gold);
+  color: var(--ink);
+  font-weight: 900;
 }
 
 /* 画面の外側に出る部品（登録ダイアログなど）の配色。.dark より優先する */

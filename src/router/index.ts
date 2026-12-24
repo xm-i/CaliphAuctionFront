@@ -175,7 +175,7 @@ const routes: Array<RouteRecordRaw> = [
         /* webpackChunkName: "auction-detail" */ "../views/auction/AuctionDetailView.vue"
       ),
     props: true,
-    meta: { title: "オークション詳細" },
+    meta: { title: "オークション詳細", blankLayout: true },
   },
   {
     path: "/auction/:id/purchase",

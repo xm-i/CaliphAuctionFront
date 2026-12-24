@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { getPointPlans, type PointPlanDto } from "@/api/points";
-import { GENIE_IMAGES } from "./genie";
-import { CARPET_FRINGE_PATH } from "./lampShapes";
+import { GENIE_IMAGES } from "@/components/lamp/genie";
+import { CARPET_FRINGE_PATH } from "@/components/lamp/lampShapes";
 
 const props = defineProps<{ guest: boolean }>();
 const emit = defineEmits<{ (e: "join"): void }>();
