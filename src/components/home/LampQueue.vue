@@ -156,7 +156,7 @@ function isEnded(item: SearchItemDto) {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--name-size, 13px);
   font-weight: 700;
   line-height: 1.35;
 }

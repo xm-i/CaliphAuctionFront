@@ -82,7 +82,7 @@ const emit = defineEmits<{ (e: "join"): void }>();
 }
 .campaign button {
   width: 100%;
-  min-height: 50px;
+  min-height: var(--bubble-button, 50px);
   margin-top: 12px;
   padding: 4px 8px;
   border-radius: 26px;

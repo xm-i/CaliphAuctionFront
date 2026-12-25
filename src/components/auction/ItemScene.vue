@@ -153,31 +153,34 @@ h1.long {
   --say-top: 8px;
 }
 
+/* 上の段 .top と、ランプの段 .stream の高さを、最初の画面に残る高さ --h から割りふる */
 .wide {
-  --size: clamp(320px, 31vw, 420px);
-  --sold-who: 24px;
-  --sold-price: 54px;
+  --h: clamp(380px, var(--scene-room), 634px);
+  --size: min(max(31vw, 320px), var(--h) * 0.6625);
+  --sold-who: max(16px, var(--size) * 0.057);
+  --sold-price: calc(var(--size) * 0.129);
   /* ランプの行の上端から、けむりの上端まで */
   --smoke-top: calc(9px + var(--size) * 0.2);
 }
 .wide .top {
   max-width: 1360px;
-  min-height: 170px;
+  min-height: calc(var(--h) * 0.268);
   margin: 0 auto;
   padding-top: 0;
 }
 .wide .title {
   max-width: calc(100% - 470px);
+  min-height: 0;
 }
 .wide h1.short {
-  font-size: 56px;
+  font-size: calc(var(--h) * 0.0883);
   line-height: 1.2;
 }
 .wide h1.middle {
-  font-size: 40px;
+  font-size: max(30px, var(--h) * 0.063);
 }
 .wide h1.long {
-  font-size: 28px;
+  font-size: max(18px, var(--h) * 0.0442);
   line-height: 1.4;
 }
 /* けむりの上に立たせる */
@@ -188,13 +191,13 @@ h1.long {
 }
 .wide .palace {
   right: 0;
-  width: 510px;
-  height: 270px;
+  width: calc(var(--h) * 0.804);
+  height: calc(var(--h) * 0.426);
 }
 .wide .genie-place {
   right: 92px;
-  --majin: 158px;
-  --say-top: 26px;
+  --majin: calc(var(--h) * 0.249);
+  --say-top: calc(var(--h) * 0.041);
 }
 .wide .moon {
   position: absolute;
@@ -206,7 +209,7 @@ h1.long {
 .stream {
   position: relative;
   max-width: 1360px;
-  height: calc(var(--size) + 44px);
+  height: calc(var(--size) + var(--h) * 0.0694);
   margin: 0 auto;
 }
 .smoke {
@@ -243,9 +246,9 @@ h1.long {
   top: var(--smoke-top);
   height: calc(var(--size) * 0.6);
   justify-content: center;
-  --count: clamp(110px, 11.4vw, 156px);
-  --count-long: clamp(48px, 5vw, 68px);
+  --count: calc(var(--size) * 0.37);
+  --count-long: calc(var(--size) * 0.162);
   --count-ended: 44px;
-  --count-off: clamp(84px, 9vw, 122px);
+  --count-off: calc(var(--size) * 0.29);
 }
 </style>

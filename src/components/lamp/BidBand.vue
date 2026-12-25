@@ -120,7 +120,7 @@ onUnmounted(() => window.clearTimeout(flashTimer));
 .band {
   position: relative;
   --focus: #fff;
-  padding: 30px clamp(16px, 2.4vw, 32px) 34px;
+  padding: var(--band-pad) clamp(16px, 2.4vw, 32px);
   background: var(--ink);
   color: #fff;
 }
@@ -139,7 +139,7 @@ onUnmounted(() => window.clearTimeout(flashTimer));
   min-width: 0;
 }
 .what {
-  flex: 1 1 300px;
+  flex: 1 1 260px;
   justify-content: center;
   /* 商品名が2行になっても帯の高さを変えない */
   min-height: 108px;
