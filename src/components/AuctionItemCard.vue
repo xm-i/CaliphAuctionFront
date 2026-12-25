@@ -2,6 +2,7 @@
 import { computed, onUnmounted, ref, watch } from "vue";
 import { AuctionStatus, type SearchItemDto } from "@/api/auction";
 import LampBidButton from "@/components/home/LampBidButton.vue";
+import { soldTo } from "@/components/lamp/sold";
 import { useJoin } from "@/components/lamp/join";
 import { useAuth } from "@/composables/useAuth";
 import { toCdnUrl } from "@/lib/cdn"; // Normalizes relative item image paths to CDN
@@ -27,6 +28,8 @@ const isHighest = computed(
     user.value?.id != null &&
     user.value.id === props.item.currentHighestBidUserId,
 );
+
+const sold = computed(() => soldTo(props.item, isHighest.value));
 
 // 入札が入ったら価格を光らせる
 const flashing = ref(false);
@@ -54,8 +57,8 @@ onUnmounted(() => window.clearTimeout(flashTimer));
     >
       <img :src="toCdnUrl(item.thumbnailImageUrl)" alt="" loading="lazy" />
     </router-link>
-    <span class="left" :class="{ hot: !isEnded && seconds < 60 }"
-      ><template v-if="isEnded">終了</template
+    <span class="left" :class="{ hot: sold || (!isEnded && seconds < 60) }"
+      ><template v-if="isEnded">{{ sold ? "落札" : "終了" }}</template
       ><template v-else>あと{{ remainingText(seconds) }}</template></span
     >
     <router-link :to="`/auction/${item.id}`" class="name">{{
@@ -65,11 +68,13 @@ onUnmounted(() => window.clearTimeout(flashTimer));
       >{{ item.currentPrice.toLocaleString() }}<span class="yen">円</span></span
     >
     <span class="bidder">{{
-      item.currentHighestBidUserName
+      sold?.name ??
+      (item.currentHighestBidUserName
         ? `${item.currentHighestBidUserName} さん`
-        : ""
+        : "")
     }}</span>
     <LampBidButton
+      v-if="!isEnded"
       v-slot="{ nextAmount }"
       class="bid"
       :item="item"
@@ -113,6 +118,10 @@ onUnmounted(() => window.clearTimeout(flashTimer));
   height: 59%;
   object-fit: contain;
   filter: brightness(1.045);
+}
+/* 入札ボタンがなくなっても、高さを変えない */
+.ended {
+  padding-bottom: 56px;
 }
 .ended .photo {
   opacity: 0.6;

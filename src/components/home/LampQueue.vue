@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { SearchItemDto } from "@/api/auction";
 import { AuctionStatus } from "@/api/auction";
+import { soldTo } from "@/components/lamp/sold";
 import { useAuth } from "@/composables/useAuth";
 import { toCdnUrl } from "@/lib/cdn";
 import { remainingText } from "@/lib/timeText";
@@ -58,8 +59,12 @@ function isEnded(item: SearchItemDto) {
       <div class="text">
         <span
           class="left"
-          :class="{ hot: !isEnded(item) && seconds(item) < 60 }"
-          ><template v-if="isEnded(item)">終了</template
+          :class="{
+            hot: soldTo(item, false) || (!isEnded(item) && seconds(item) < 60),
+          }"
+          ><template v-if="isEnded(item)">{{
+            soldTo(item, false) ? "落札" : "終了"
+          }}</template
           ><template v-else
             ><span class="until">あと</span
             >{{ remainingText(seconds(item)) }}</template

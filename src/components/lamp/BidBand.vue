@@ -75,7 +75,9 @@ onUnmounted(() => window.clearTimeout(flashTimer));
               >{{ ended ? "落札者" : "最高入札者" }}　{{
                 isHighest ? "あなた" : `${item.currentHighestBidUserName} さん`
               }}</template
-            ><template v-else>まだ入札がありません</template></slot
+            ><template v-else>{{
+              ended ? "入札がありませんでした" : "まだ入札がありません"
+            }}</template></slot
           ></span
         >
         <span class="price" :class="{ flashing }" aria-live="polite"

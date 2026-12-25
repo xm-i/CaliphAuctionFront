@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { AuctionStatus, type SearchItemDto } from "@/api/auction";
+import type { SearchItemDto } from "@/api/auction";
 import LampPicture from "@/components/lamp/LampPicture.vue";
+import type { Sold } from "@/components/lamp/sold";
 
-/** つぎに終わる商品。終了するとランプへ吸い込まれる */
-const props = defineProps<{ lead: SearchItemDto | null }>();
+/** つぎに終わる商品 */
+const props = defineProps<{
+  lead: SearchItemDto | null;
+  sold: Sold | null;
+}>();
 
 const shown = computed(() =>
-  props.lead && props.lead.status !== AuctionStatus.Ended
+  props.lead
     ? {
         id: props.lead.id,
         name: props.lead.name,
@@ -18,5 +22,9 @@ const shown = computed(() =>
 </script>
 
 <template>
-  <LampPicture :item="shown" :to="shown ? `/auction/${shown.id}` : undefined" />
+  <LampPicture
+    :item="shown"
+    :to="shown ? `/auction/${shown.id}` : undefined"
+    :sold="sold"
+  />
 </template>

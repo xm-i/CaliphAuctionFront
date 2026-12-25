@@ -6,12 +6,25 @@ const base = {
   ended: false,
   isHighest: false,
   overtaken: false,
+  bidderName: "にゃんこ山田",
+  price: 1286,
 };
 
 describe("genieLine", () => {
   it.each([
-    ["何も起きていない", {}, "ふだんのせりふ", "smiling"],
-    ["残り10秒", { remainingSeconds: 10 }, "もうすぐ吸い込んじゃうよ", "pray"],
+    [
+      "ほかの人が最高",
+      {},
+      "このままならにゃんこ山田 さんが1,286円で落札だよ",
+      "smiling",
+    ],
+    [
+      "入札がない",
+      { bidderName: null },
+      "まだだれも入札していないよ",
+      "smiling",
+    ],
+    ["残り10秒", { remainingSeconds: 10 }, "もうすぐ決まっちゃうよ", "pray"],
     [
       "自分が最高",
       { isHighest: true, remainingSeconds: 5 },
@@ -24,7 +37,18 @@ describe("genieLine", () => {
       "あっ、抜かれちゃった！",
       "normal",
     ],
-    ["ほかの人が落札", { ended: true }, "吸い込んだ！", "smiling"],
+    [
+      "ほかの人が落札",
+      { ended: true },
+      "にゃんこ山田 さん、おみごと！",
+      "smiling",
+    ],
+    [
+      "入札がないまま終了",
+      { ended: true, bidderName: null },
+      "だれも入札しなかったよ",
+      "normal",
+    ],
     [
       "自分が落札",
       { ended: true, isHighest: true },
@@ -32,7 +56,7 @@ describe("genieLine", () => {
       "smiling",
     ],
   ])("%s", (_, situation, text, mood) => {
-    const line = genieLine({ ...base, ...situation }, ["ふだんの", "せりふ"]);
+    const line = genieLine({ ...base, ...situation });
     expect(line.lines.join("")).toBe(text);
     expect(line.mood).toBe(mood);
   });
