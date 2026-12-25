@@ -52,6 +52,7 @@ const emit = defineEmits<{
       <h1>0秒になったら、<br />最後の人が落札。</h1>
       <GenieBubble
         class="genie-place"
+        :class="{ talk: !guest }"
         :campaign="guest"
         :line="genie"
         @join="emit('join')"
@@ -125,13 +126,58 @@ h1 {
 .trail {
   max-width: 760px;
 }
+/* スマホ。入札ボタンまで1画面に収まるように、残る高さ --room に合わせて縮める */
+@media (max-width: 699px) {
+  .scene {
+    --below: 200px;
+    /* ヘッダーと帯を除いて残る高さ */
+    --room: calc(100svh - 60px - var(--below));
+    --mouth-pad: clamp(9px, var(--room) * 0.032, 26px);
+  }
+  .sky {
+    padding-top: 2px;
+  }
+  h1 {
+    margin-bottom: 8px;
+    font-size: clamp(28px, var(--room) * 0.072, 10.6vw);
+    line-height: 1.2;
+  }
+  .moon {
+    right: 76px;
+    top: 14px;
+    width: 38px;
+  }
+  .genie-place {
+    --majin: clamp(92px, var(--room) * 0.237, 112px);
+    --bubble-pad-y: clamp(8px, var(--room) * 0.026, 16px);
+    --bubble-text: clamp(14px, var(--room) * 0.0335, 18px);
+    --bubble-button: clamp(40px, var(--room) * 0.104, 50px);
+    --points: clamp(30px, var(--room) * 0.077, 40px);
+  }
+  /* ログイン中はヘッダーが2段になることがあるので、その分だけ低くする */
+  .genie-place.talk {
+    --majin: clamp(66px, var(--room) * 0.19, 112px);
+    --say-text: clamp(16px, var(--room) * 0.0385, 19px);
+    --say-pad-y: 10px;
+    --say-top: clamp(4px, var(--room) * 0.02, 20px);
+  }
+}
+/* 高さの低いスマホでは、見出しを1行にする */
+@media (max-width: 699px) and (max-height: 619px) {
+  h1 {
+    margin-bottom: 4px;
+    font-size: min(28px, 5.7vw);
+    white-space: nowrap;
+  }
+  h1 br,
+  .moon {
+    display: none;
+  }
+}
 @media (max-width: 379px) {
   .genie-place {
-    --majin: 104px;
     --bubble: 194px;
     --bubble-pad: 13px;
-    --points: 36px;
-    --bubble-text: 17px;
     gap: 14px;
   }
 }
