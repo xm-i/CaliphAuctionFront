@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { SearchItemDto } from "@/api/auction";
+import { soldTo } from "@/components/lamp/sold";
+import { useAuth } from "@/composables/useAuth";
 import { usePlaceBid } from "@/composables/usePlaceBid";
 
 const props = defineProps<{
@@ -13,6 +15,7 @@ const emit = defineEmits<{
   (e: "refresh", id: number): void;
 }>();
 
+const { user } = useAuth();
 const { state, nextAmount, place } = usePlaceBid(
   () => ({
     auctionItemId: props.item.id,
@@ -29,6 +32,12 @@ const { state, nextAmount, place } = usePlaceBid(
   },
 );
 
+const winner = computed(
+  () =>
+    soldTo(props.item, user.value?.id === props.item.currentHighestBidUserId)
+      ?.name ?? "入札なし",
+);
+
 const label = computed(
   () =>
     `${props.item.name}に${nextAmount.value.toLocaleString()}円で入札（${props.item.bidPointCost}ポイント使います）`,
@@ -36,7 +45,9 @@ const label = computed(
 </script>
 
 <template>
-  <span v-if="state === 'ended'" class="note">終了</span>
+  <span v-if="state === 'ended'" class="note"
+    ><span class="winner">{{ winner }}</span></span
+  >
   <span v-else-if="state === 'highest'" class="note">あなたが最高</span>
   <router-link
     v-else-if="state === 'insufficient'"
@@ -81,6 +92,10 @@ button:disabled {
   font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
+}
+.winner {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .link {
   text-decoration: underline;

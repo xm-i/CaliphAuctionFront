@@ -14,6 +14,7 @@ import {
   PALACE_WINDOW_PATH,
 } from "@/components/lamp/lampShapes";
 import { compactSmokePath } from "./compactSmoke";
+import type { Sold } from "@/components/lamp/sold";
 
 /**
  * スマホ・タブレット幅のシーン。ランプと入札の帯（band スロット）を上に置き、
@@ -23,6 +24,8 @@ const props = defineProps<{
   lead: SearchItemDto | null;
   leadSeconds: number | null;
   leadEnded: boolean;
+  leadSold: Sold | null;
+  leadPercentOff: number;
   queue: SearchItemDto[];
   now: number;
   guest: boolean;
@@ -94,7 +97,7 @@ const slots = computed<QueueSlot[]>(() => {
       <svg class="moon" viewBox="560 20 62 62" aria-hidden="true">
         <path :d="MOON_PATH" fill="var(--gold)" />
       </svg>
-      <h1>0秒になったら、<br />ランプのなか。</h1>
+      <h1>0秒になったら、<br />最後の人が落札。</h1>
       <GenieBubble
         class="genie-place"
         :campaign="guest"
@@ -105,9 +108,13 @@ const slots = computed<QueueSlot[]>(() => {
 
     <LampMouth>
       <template #count>
-        <LampCountdown :seconds="leadSeconds" :ended="leadEnded" />
+        <LampCountdown
+          :seconds="leadSeconds"
+          :ended="leadEnded"
+          :percent-off="leadPercentOff"
+        />
       </template>
-      <template #picture><LampLead :lead="lead" /></template>
+      <template #picture><LampLead :lead="lead" :sold="leadSold" /></template>
     </LampMouth>
 
     <slot name="band" />

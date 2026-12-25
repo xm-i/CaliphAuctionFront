@@ -12,19 +12,18 @@ import {
   PALACE_PATH,
   PALACE_WINDOW_PATH,
 } from "@/components/lamp/lampShapes";
+import type { Sold } from "@/components/lamp/sold";
 
 /** 商品ページの上半分。商品名と、ランプの口にある商品 */
 const props = defineProps<{
   item: AuctionDetailDto | null;
   seconds: number | null;
   ended: boolean;
-  /** ランプに吸い込まれていて見えない */
-  inLamp: boolean;
+  sold: Sold | null;
+  percentOff: number;
   genie: GenieLine;
   wide: boolean;
 }>();
-
-const picture = computed(() => (props.inLamp ? null : props.item));
 
 // 商品名は「iPhone 16e 128GB」から、型番と仕様が並ぶ150文字のものまである
 const nameSize = computed(() => {
@@ -66,26 +65,31 @@ const nameSize = computed(() => {
       <div class="smoke" />
       <img :src="lampImage" alt="" class="lamp" />
       <div class="picture-place">
-        <!-- ランプの口へ細くなるけむり。商品が吸い込まれたあとに見える -->
+        <!-- ランプの口へ細くなるけむり。商品を読み込むあいだに見える -->
         <svg class="wisp" viewBox="0 0 100 100" aria-hidden="true">
           <path
             d="M -2 44 C 20 42 26 20 51 20 V 80 C 30 80 22 48 -2 44 Z"
             fill="var(--smoke)"
           />
         </svg>
-        <LampPicture :item="picture" from="lamp" />
+        <LampPicture :item="item" :sold="sold" />
       </div>
-      <LampCountdown class="count" :seconds="seconds" :ended="ended">
-        <template v-if="!inLamp" #ended>終了</template>
-      </LampCountdown>
+      <LampCountdown
+        class="count"
+        :seconds="seconds"
+        :ended="ended"
+        :percent-off="percentOff"
+      />
     </div>
     <LampMouth v-else>
       <template #count>
-        <LampCountdown :seconds="seconds" :ended="ended">
-          <template v-if="!inLamp" #ended>終了</template>
-        </LampCountdown>
+        <LampCountdown
+          :seconds="seconds"
+          :ended="ended"
+          :percent-off="percentOff"
+        />
       </template>
-      <template #picture><LampPicture :item="picture" from="lamp" /></template>
+      <template #picture><LampPicture :item="item" :sold="sold" /></template>
     </LampMouth>
   </div>
 </template>
@@ -151,6 +155,8 @@ h1.long {
 
 .wide {
   --size: clamp(320px, 31vw, 420px);
+  --sold-who: 24px;
+  --sold-price: 54px;
   /* ランプの行の上端から、けむりの上端まで */
   --smoke-top: calc(9px + var(--size) * 0.2);
 }
@@ -240,5 +246,6 @@ h1.long {
   --count: clamp(110px, 11.4vw, 156px);
   --count-long: clamp(48px, 5vw, 68px);
   --count-ended: 44px;
+  --count-off: clamp(84px, 9vw, 122px);
 }
 </style>

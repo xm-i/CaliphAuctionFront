@@ -12,7 +12,7 @@ import lampImage from "@/assets/home/lamp.png";
       <img :src="lampImage" alt="" class="lamp" />
     </div>
     <div class="picture-place">
-      <!-- ランプの口へ細くなるけむり。商品が吸い込まれたあとに見える -->
+      <!-- ランプの口へ細くなるけむり。商品が入れかわるあいだに見える -->
       <svg class="wisp" viewBox="0 0 100 100" aria-hidden="true">
         <path
           d="M 0 71 C 28 68 34 40 66 40 H 72 L 88 80 L 64 96 C 44 92 30 75 0 71 Z"
@@ -69,6 +69,8 @@ import lampImage from "@/assets/home/lamp.png";
   width: var(--lead);
   height: var(--lead);
   --lead-ring: 7px;
+  --sold-who: 14px;
+  --sold-price: clamp(25px, 7vw, 38px);
 }
 .wisp {
   position: absolute;

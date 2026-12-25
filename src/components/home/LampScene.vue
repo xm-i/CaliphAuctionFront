@@ -14,12 +14,15 @@ import {
   PALACE_WINDOW_PATH,
   STAR_PATH,
 } from "@/components/lamp/lampShapes";
+import type { Sold } from "@/components/lamp/sold";
 
 /** PC 幅のシーン。幅 1360 の座標で組み、狭い画面では全体を縮める。入札の帯（band スロット）は下に置く */
 defineProps<{
   lead: SearchItemDto | null;
   leadSeconds: number | null;
   leadEnded: boolean;
+  leadSold: Sold | null;
+  leadPercentOff: number;
   queue: SearchItemDto[];
   now: number;
   guest: boolean;
@@ -79,14 +82,14 @@ const scale = computed(() =>
             />
             <path :d="SMOKE_PATH" stroke="var(--smoke)" />
           </g>
-          <!-- ランプの口へ細くなるけむり。商品が吸い込まれたあとに見える -->
+          <!-- ランプの口へ細くなるけむり。商品が入れかわるあいだに見える -->
           <path
             d="M 468 806 C 540 800 556 744 610 744 V 916 C 566 916 548 816 468 806 Z"
             fill="var(--smoke)"
           />
         </svg>
 
-        <h1>0秒になったら、<br />ランプのなか。</h1>
+        <h1>0秒になったら、<br />最後の人が落札。</h1>
         <GenieBubble
           class="genie-place"
           :campaign="guest"
@@ -94,11 +97,12 @@ const scale = computed(() =>
           @join="emit('join')"
         />
         <img :src="lampImage" alt="" class="lamp" />
-        <div class="lead-place"><LampLead :lead="lead" /></div>
+        <div class="lead-place"><LampLead :lead="lead" :sold="leadSold" /></div>
         <LampCountdown
           class="count-place"
           :seconds="leadSeconds"
           :ended="leadEnded"
+          :percent-off="leadPercentOff"
         />
         <LampQueue
           :items="queue"

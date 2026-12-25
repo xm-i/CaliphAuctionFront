@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from "vue";
+import { computed, watch } from "vue";
 import { useMediaQuery } from "@vueuse/core";
 import { AuctionStatus } from "@/api/auction";
 import BidHistory from "@/components/auction/BidHistory.vue";
@@ -8,6 +8,7 @@ import ItemScene from "@/components/auction/ItemScene.vue";
 import BidBand from "@/components/lamp/BidBand.vue";
 import { genieLine, type GenieLine } from "@/components/lamp/genie";
 import { useJoin } from "@/components/lamp/join";
+import { soldTo } from "@/components/lamp/sold";
 import { useAuctionDetail } from "@/composables/useAuctionDetail";
 import { useAuth } from "@/composables/useAuth";
 import { useHeader } from "@/composables/useHeader";
@@ -15,9 +16,7 @@ import { useOvertaken } from "@/composables/useOvertaken";
 import { usePageTitle } from "@/composables/usePageTitle";
 import { useServerNow } from "@/composables/useServerNow";
 import { toCdnUrl } from "@/lib/cdn";
-
-// 吸い込まれた商品が、またランプから出てくるまで
-const IN_LAMP_MS = 3_000;
+import { savingsPercent } from "@/lib/savings";
 
 const props = defineProps<{ id: string }>();
 
@@ -67,19 +66,6 @@ const overtaken = useOvertaken(
   () => isHighest.value,
 );
 
-// 見ている間に終了したら、ランプに吸い込む
-const inLamp = ref(false);
-let lampTimer: number | undefined;
-watch(
-  () => item.value?.status,
-  (status, old) => {
-    if (status !== AuctionStatus.Ended || old !== AuctionStatus.Active) return;
-    inLamp.value = true;
-    lampTimer = window.setTimeout(() => (inLamp.value = false), IN_LAMP_MS);
-  },
-);
-onUnmounted(() => window.clearTimeout(lampTimer));
-
 // 残り時間がなくなったら、終了したのか延長されたのかを確かめる
 let checkedEndTime = 0;
 watch(now, (ms) => {
@@ -92,28 +78,25 @@ watch(now, (ms) => {
 
 const genie = computed<GenieLine>(() => {
   if (!item.value) return { mood: "normal", lines: [] };
-  if (ended.value && !inLamp.value && !isHighest.value) {
-    return { mood: "normal", lines: ["この商品は", "もう終わったよ"] };
-  }
-  return genieLine(
-    {
-      remainingSeconds: seconds.value ?? 0,
-      ended: ended.value,
-      isHighest: isHighest.value,
-      overtaken: overtaken.value,
-    },
-    ["0秒になったら、", "ランプのなかだよ"],
-  );
+  return genieLine({
+    remainingSeconds: seconds.value ?? 0,
+    ended: ended.value,
+    isHighest: isHighest.value,
+    overtaken: overtaken.value,
+    bidderName: item.value.currentHighestBidUserName,
+    price: item.value.currentPrice,
+  });
 });
 
-const savingsPercent = computed(() => {
-  if (!item.value || item.value.originalPrice <= 0) return 0;
-  const { originalPrice, currentPrice } = item.value;
-  return Math.max(
-    0,
-    Math.floor(((originalPrice - currentPrice) / originalPrice) * 100),
-  );
-});
+const percentOff = computed(() =>
+  item.value
+    ? savingsPercent(item.value.originalPrice, item.value.currentPrice)
+    : 0,
+);
+
+const sold = computed(() =>
+  item.value ? soldTo(item.value, isHighest.value) : null,
+);
 </script>
 
 <template>
@@ -121,7 +104,8 @@ const savingsPercent = computed(() => {
     :item="item"
     :seconds="item?.status === AuctionStatus.Preparing ? null : seconds"
     :ended="ended"
-    :in-lamp="inLamp"
+    :sold="sold"
+    :percent-off="sold ? percentOff : 0"
     :genie="genie"
     :wide="isWide"
   />
@@ -146,9 +130,9 @@ const savingsPercent = computed(() => {
         }}</span>
       </template>
       <template #caption>
-        <template v-if="savingsPercent > 0"
+        <template v-if="percentOff > 0"
           >元値{{ item.originalPrice.toLocaleString() }}円から{{
-            savingsPercent
+            percentOff
           }}%OFF</template
         >
         <template v-else>{{ ended ? "落札価格" : "いまの価格" }}</template>

@@ -1,7 +1,7 @@
 <script lang="ts" setup>
-import { computed, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useMediaQuery } from "@vueuse/core";
-import { AuctionStatus, searchAuctions } from "@/api/auction";
+import { AuctionStatus, getAuctionItem, searchAuctions } from "@/api/auction";
 import CampaignCarpet from "@/components/home/CampaignCarpet.vue";
 import CategoryBand from "@/components/home/CategoryBand.vue";
 import LampScene from "@/components/home/LampScene.vue";
@@ -10,12 +10,14 @@ import RecentBids from "@/components/home/RecentBids.vue";
 import BidBand from "@/components/lamp/BidBand.vue";
 import { genieLine, type GenieLine } from "@/components/lamp/genie";
 import { useJoin } from "@/components/lamp/join";
+import { soldTo } from "@/components/lamp/sold";
 import { useAuth } from "@/composables/useAuth";
 import { useExpiryCheck } from "@/composables/useExpiryCheck";
 import { useOvertaken } from "@/composables/useOvertaken";
 import { useRealtimeAuctionItems } from "@/composables/useRealtimeAuctionItems";
 import { useRecentBids } from "@/composables/useRecentBids";
 import { useServerNow } from "@/composables/useServerNow";
+import { savingsPercent } from "@/lib/savings";
 
 // ランプの口に1つ、けむりの上に9つ
 const ITEM_COUNT = 10;
@@ -63,16 +65,42 @@ const genie = computed<GenieLine>(() => {
   if (!lead.value) {
     return { mood: "normal", lines: ["つぎの商品を", "準備しているよ"] };
   }
-  return genieLine(
-    {
-      remainingSeconds: leadSeconds.value ?? 0,
-      ended: leadEnded.value,
-      isHighest: isLeadHighest.value,
-      overtaken: overtaken.value,
-    },
-    ["つぎは", lead.value.name, "を吸い込むよ"],
-  );
+  return genieLine({
+    remainingSeconds: leadSeconds.value ?? 0,
+    ended: leadEnded.value,
+    isHighest: isLeadHighest.value,
+    overtaken: overtaken.value,
+    bidderName: lead.value.currentHighestBidUserName,
+    price: lead.value.currentPrice,
+  });
 });
+
+// 元値は一覧に入っていないので、つぎに終わる商品の分だけ詳細から取る
+const original = ref<{ id: number; price: number } | null>(null);
+watch(
+  () => lead.value?.id,
+  async (id) => {
+    if (id == null) return;
+    try {
+      const { originalPrice } = await getAuctionItem(id);
+      if (lead.value?.id === id) original.value = { id, price: originalPrice };
+    } catch {
+      // 元値を出さないだけで、入札はできる
+    }
+  },
+);
+const leadOriginalPrice = computed(() =>
+  original.value?.id === lead.value?.id ? (original.value?.price ?? 0) : 0,
+);
+
+const leadSold = computed(() =>
+  lead.value ? soldTo(lead.value, isLeadHighest.value) : null,
+);
+const leadPercentOff = computed(() =>
+  lead.value && leadSold.value
+    ? savingsPercent(leadOriginalPrice.value, lead.value.currentPrice)
+    : 0,
+);
 
 async function refresh(id: number) {
   try {
@@ -98,6 +126,8 @@ const sceneProps = computed(() => ({
   lead: lead.value,
   leadSeconds: leadSeconds.value,
   leadEnded: leadEnded.value,
+  leadSold: leadSold.value,
+  leadPercentOff: leadPercentOff.value,
   queue: queue.value,
   now: now.value,
   guest: !isAuthenticated.value,
@@ -123,9 +153,12 @@ const sceneProps = computed(() => ({
         @refresh="refresh"
       >
         <template #what="{ ended }">
-          <span class="caption">{{
-            ended ? "吸い込まれたのは" : "つぎに吸い込まれるのは"
-          }}</span>
+          <span class="caption"
+            >{{ ended ? "終了した商品" : "つぎに終わる商品"
+            }}<template v-if="leadOriginalPrice > 0"
+              >　元値{{ leadOriginalPrice.toLocaleString() }}円</template
+            ></span
+          >
           <router-link :to="`/auction/${lead.id}`" class="name">{{
             lead.name
           }}</router-link>
