@@ -62,7 +62,8 @@ const emit = defineEmits<{ (e: "join"): void }>();
   align-items: center;
   width: var(--bubble, 282px);
   margin-top: 8px;
-  padding: 16px var(--bubble-pad, 20px) 20px;
+  padding: var(--bubble-pad-y, 16px) var(--bubble-pad, 20px)
+    calc(var(--bubble-pad-y, 16px) + 4px);
   border-radius: 26px;
   white-space: nowrap;
 }
@@ -83,7 +84,7 @@ const emit = defineEmits<{ (e: "join"): void }>();
 .campaign button {
   width: 100%;
   min-height: var(--bubble-button, 50px);
-  margin-top: 12px;
+  margin-top: calc(var(--bubble-pad-y, 16px) - 4px);
   padding: 4px 8px;
   border-radius: 26px;
   background: var(--gold);
@@ -97,9 +98,9 @@ const emit = defineEmits<{ (e: "join"): void }>();
 .say {
   max-width: 236px;
   margin-top: var(--say-top, 26px);
-  padding: 14px 20px;
+  padding: var(--say-pad-y, 14px) 20px;
   border-radius: 22px;
-  font-size: 19px;
+  font-size: var(--say-text, 19px);
   line-height: 1.45;
 }
 .say span {

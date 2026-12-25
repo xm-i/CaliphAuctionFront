@@ -1,11 +1,25 @@
 <script setup lang="ts">
+import { onMounted, ref } from "vue";
+import { useResizeObserver } from "@vueuse/core";
 import lampImage from "@/assets/home/lamp.png";
 
-/** スマホ・タブレット幅の、ランプの口。左上に残り時間（count）、右に商品の円（picture） */
+/**
+ * スマホ・タブレット幅の、ランプの口。左上に残り時間（count）、右に商品の円（picture）。
+ * スマホでは、すぐ下に置く入札の帯のボタンまで1画面に収まるように、円を縮める。
+ * 帯の上端からボタンの下端までの高さを、置く側が --below で渡す
+ */
+const mouth = ref<HTMLElement | null>(null);
+// ページの上端からランプの口まで。商品名の行数や、ヘッダーの段数で変わる
+const above = ref(0);
+function measure() {
+  above.value = mouth.value?.offsetTop ?? 0;
+}
+onMounted(measure);
+useResizeObserver(document.body, measure);
 </script>
 
 <template>
-  <div class="mouth">
+  <div ref="mouth" class="mouth" :style="{ '--above': above + 'px' }">
     <div class="rising" />
     <div class="left">
       <slot name="count" />
@@ -35,7 +49,7 @@ import lampImage from "@/assets/home/lamp.png";
   align-items: flex-end;
   justify-content: flex-end;
   gap: 4px;
-  padding: 26px var(--edge) 26px 12px;
+  padding: var(--mouth-pad, 26px) var(--edge) var(--mouth-pad, 26px) 12px;
 }
 /* 帯のうしろを通って、つぎの段へつながるけむり */
 .rising {
@@ -52,7 +66,9 @@ import lampImage from "@/assets/home/lamp.png";
   flex: 0 1 calc(var(--lead) * 0.86 + 34px);
   min-width: 0;
   height: var(--lead);
-  --count: clamp(72px, 20vw, 92px);
+  /* 下のランプに重ならない大きさ */
+  --count: min(clamp(72px, 20vw, 92px), var(--lead) * 0.43);
+  --count-off: min(62px, var(--lead) * 0.38);
 }
 .lamp {
   position: absolute;
@@ -75,6 +91,28 @@ import lampImage from "@/assets/home/lamp.png";
 .wisp {
   position: absolute;
   inset: 0;
+}
+/* スマホ。円が縮んでも、残り時間を左端に、ランプを円のとなりに置く */
+@media (max-width: 699px) {
+  .mouth {
+    --lead: clamp(
+      106px,
+      100svh - var(--above) - var(--below) - var(--mouth-pad) * 2,
+      46vw
+    );
+  }
+  .left {
+    flex: 1 1 0;
+  }
+  .lamp {
+    left: auto;
+    right: -12px;
+    /* 土台が下の帯に隠れない大きさ */
+    width: min(
+      100% + 12px,
+      var(--lead) * 0.86 + var(--mouth-pad) * 1.8
+    );
+  }
 }
 @media (min-width: 600px) {
   .rising {

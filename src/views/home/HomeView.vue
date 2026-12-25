@@ -149,6 +149,7 @@ const sceneProps = computed(() => ({
         :item="lead"
         :checking="(leadSeconds ?? 0) < 0"
         :is-highest="isLeadHighest"
+        class="lead-band"
         @join="join"
         @refresh="refresh"
       >
@@ -214,6 +215,31 @@ const sceneProps = computed(() => ({
   min-width: 0;
 }
 @media (max-width: 699px) {
+  /* 入札ボタンまで1画面に収まるように、商品名は1行にし、価格と入札者を横に並べる */
+  .lead-band .caption {
+    line-height: 1.5;
+  }
+  .lead-band .name {
+    -webkit-line-clamp: 1;
+    font-size: 20px;
+    word-break: break-all;
+  }
+  .lead-band :deep(.now) {
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 14px;
+  }
+  .lead-band :deep(.now .caption) {
+    min-width: 0;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .lead-band :deep(.price) {
+    flex: none;
+    font-size: 40px;
+    line-height: 1;
+  }
   .lamp-live {
     padding-block: 32px 44px;
   }

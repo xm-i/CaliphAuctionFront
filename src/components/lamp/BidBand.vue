@@ -208,10 +208,10 @@ onUnmounted(() => window.clearTimeout(flashTimer));
 }
 @media (max-width: 699px) {
   .band {
-    padding-block: 20px 22px;
+    padding-block: 16px;
   }
   .inner {
-    gap: 12px;
+    gap: 10px;
   }
   .what,
   .now,
@@ -224,8 +224,9 @@ onUnmounted(() => window.clearTimeout(flashTimer));
   .price {
     font-size: 48px;
   }
-  .action {
-    min-height: 72px;
+  .action,
+  .inner > :slotted(.action) {
+    min-height: 64px;
   }
 }
 </style>

@@ -153,6 +153,41 @@ h1.long {
   --say-top: 8px;
 }
 
+/* スマホ。入札ボタンまで1画面に収まるように、残る高さ --room に合わせて縮める */
+@media (max-width: 699px) {
+  .scene {
+    --below: 176px;
+    /* ヘッダーと帯を除いて残る高さ */
+    --room: calc(100svh - 60px - var(--below));
+    --mouth-pad: clamp(9px, var(--room) * 0.032, 26px);
+  }
+  .top {
+    padding-top: 0;
+  }
+  .title {
+    min-height: 0;
+  }
+  /* 商品を読み込むあいだも、2行の商品名と同じくらいの高さを空けておく */
+  .title:empty {
+    min-height: 92px;
+  }
+  h1.short {
+    font-size: clamp(26px, var(--room) * 0.07, 8vw);
+  }
+  h1.middle {
+    font-size: clamp(20px, var(--room) * 0.055, 24px);
+  }
+  h1.long {
+    font-size: clamp(16px, var(--room) * 0.038, 18px);
+  }
+  .genie-place {
+    --majin: 66px;
+    --say-text: 16px;
+    --say-pad-y: 10px;
+    --say-top: 6px;
+  }
+}
+
 /* 上の段 .top と、ランプの段 .stream の高さを、最初の画面に残る高さ --h から割りふる */
 .wide {
   --h: clamp(380px, var(--scene-room), 634px);
