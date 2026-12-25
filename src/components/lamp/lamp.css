@@ -10,6 +10,16 @@
   color: var(--ink);
   font-size: 16px;
   line-height: 1.6;
+  /* 入札の帯の、上下の余白と全体の高さ */
+  --band-pad: 32px;
+  --band-height: calc(108px + var(--band-pad) * 2);
+  /* PC 幅で、ヘッダーと入札の帯を除いて最初の画面に残る高さ。上の絵をここに収める */
+  --scene-room: calc(100svh - 72px - var(--band-height));
+}
+@media (max-height: 759px) {
+  .lamp-page {
+    --band-pad: 18px;
+  }
 }
 .lamp-page > main {
   flex: 1;

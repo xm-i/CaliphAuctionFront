@@ -1,4 +1,4 @@
-export type CompactSmoke = {
+export type TrailSmoke = {
   width: number;
   margin: number;
   rows: number;
@@ -14,10 +14,10 @@ const R = 46; // 折り返しの外側の角丸
 const TAIL = 2000; // 最後の段が画面の外へ流れる長さ
 
 /**
- * スマホ用のけむりの形。上から入り、右→左、左→右と折り返しながら下り、
+ * 入札の帯の下に続くけむりの形。上から入り、右→左、左→右と折り返しながら下り、
  * 最後の段は進む向きのまま画面の外へ抜ける。部品はすべて時計回りで描く
  */
-export function compactSmokePath(s: CompactSmoke): string {
+export function trailSmokePath(s: TrailSmoke): string {
   const left = s.margin;
   const right = s.width - s.margin;
   const out = [rect(right - ENTRY, 0, ENTRY, s.top + s.row / 2)];

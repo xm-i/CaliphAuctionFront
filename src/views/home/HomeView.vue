@@ -19,7 +19,7 @@ import { useRecentBids } from "@/composables/useRecentBids";
 import { useServerNow } from "@/composables/useServerNow";
 import { savingsPercent } from "@/lib/savings";
 
-// ランプの口に1つ、けむりの上に9つ
+// ランプの口に1つ、けむりの上に8つか9つ。余った1つは、どれかが終わったらすぐに出す
 const ITEM_COUNT = 10;
 // 落札者を見せてから、つぎの商品へ進むまで
 const ENDED_HOLD_MS = 6_000;
@@ -29,7 +29,7 @@ const RECENT_BID_SEEDS = 4;
 
 const { isAuthenticated, user } = useAuth();
 const join = useJoin();
-const isWide = useMediaQuery("(min-width: 1200px)");
+const isWide = useMediaQuery("(min-width: 1000px)");
 const now = useServerNow();
 
 const { items, loading, error, reloadAll, refreshItem } =
